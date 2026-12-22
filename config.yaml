@@ -1,0 +1,10 @@
+data: {returns: data/returns.parquet, sectors: data/sectors.csv}
+periods: {train_start: 2019-01-01, design_start: 2020-01-01, holdout_start: 2022-01-01}
+levels: {var: [0.01, 0.025], es: 0.025}
+books: {liquidity_window: 125, momentum_long: 252, momentum_skip: 21}
+training: {n_portfolios: 80, seed: 7, refit_months: 3}
+benchmarks: {hs_window: 250, ewma_lambda: 0.94, garch_window: 750, garch_refit_days: 21}
+gbm: {num_leaves: 8, learning_rate: 0.03, n_estimators: 200, min_child_samples: 800, subsample: 0.5, colsample_bytree: 0.6, reg_lambda: 10.0}
+nn: {hidden: 16, epochs: 300, lr: 0.003, weight_decay: 0.001, seeds: 5}
+conformal: {gamma: 0.05}
+capital: {base_multiplier: 3.0, horizon_days: 10, average_days: 60}
