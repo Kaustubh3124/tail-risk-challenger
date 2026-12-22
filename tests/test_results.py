@@ -1,16 +1,8 @@
 """The stored results: complete, and the decision logic does what the protocol says."""
-import json
-
 import numpy as np
 import pandas as pd
-import pytest
 
-from tailrisk import cli, evaluate, pipeline as pl
-
-
-@pytest.fixture(scope="module")
-def ev():
-    return cli.load_results()[0]
+from tailrisk import evaluate, pipeline as pl
 
 
 def test_every_model_is_scored_on_the_same_days(ev):
@@ -41,7 +33,6 @@ def test_kupiec_power_rises_with_the_error(ev):
     assert p == sorted(p) and p[0] < 0.2 and p[-1] > 0.95
 
 
-def test_robustness_file_matches_the_forecasts(ev):
-    rob = json.loads((cli.RES / "robustness.json").read_text())
+def test_robustness_file_matches_the_forecasts(ev, rob):
     main = next(s for s in rob["seeds"] if s["model"] == "GBM")
     assert np.isclose(main["cp_vs_cp"], ev["tests"][0]["t"]) and np.isclose(main["cp_vs_raw"], ev["tests"][3]["t"])

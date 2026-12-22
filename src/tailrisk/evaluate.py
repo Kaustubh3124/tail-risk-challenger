@@ -8,6 +8,7 @@ from scipy import stats
 from . import backtest as bt
 from .pipeline import CANDIDATE, CHAMPION
 
+CRITICAL = 1.645                # one-sided 5%
 ORDER = ["HS", "EWMA", "GARCH-t", "GJR-FHS", "GBM", "NN", "GJR-FHS+CP", "GBM+CP", "NN+CP"]
 
 
@@ -56,14 +57,31 @@ def daily(f, col="fz"):
     return f.pivot_table(index="next_date", columns="model", values=col, aggfunc="mean")
 
 
-def compare(f, a, b):
-    d = daily(f)
+def leads(hold):
+    """Daily lead of the challenger over the champion, with the same correction (fair) and without (real):
+    champion's FZ loss minus the challenger's, mean of all books."""
+    d = daily(hold)
+    return {"fair": d[CHAMPION + "+CP"] - d[CANDIDATE], "real": d[CHAMPION] - d[CANDIDATE]}
+
+
+def days_to_break(lead):
+    """How many of the challenger's best days must go before its lead is not significant, and t without them."""
+    order = lead.sort_values(ascending=False).index
+    for k in range(len(lead)):
+        t = bt.diebold_mariano(lead.drop(order[:k]), 0)[1]
+        if t < CRITICAL:
+            return k, t
+    raise ValueError("never")
+
+
+def compare(f, a, b, col="fz"):
+    d = daily(f, col)
     diff, t = bt.diebold_mariano(d[a], d[b])
-    per = [bt.diebold_mariano(g[g.model == a].sort_values("date").fz, g[g.model == b].sort_values("date").fz)
+    per = [bt.diebold_mariano(g[g.model == a].sort_values("date")[col], g[g.model == b].sort_values("date")[col])
            for _, g in f.groupby("book")]
     return {"a": a, "b": b, "diff": diff, "t": t, "p_one_sided": float(stats.norm.cdf(t)),
-            "books_better": int(sum(x[0] < 0 for x in per)), "books_sig_better": int(sum(x[1] < -1.645 for x in per)),
-            "books_sig_worse": int(sum(x[1] > 1.645 for x in per))}
+            "books_better": int(sum(x[0] < 0 for x in per)), "books_sig_better": int(sum(x[1] < -CRITICAL for x in per)),
+            "books_sig_worse": int(sum(x[1] > CRITICAL for x in per))}
 
 
 def bootstrap_rate(f, model, col="b99", block=20, n=4000, seed=0):

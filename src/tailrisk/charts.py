@@ -1,4 +1,4 @@
-"""Figures for the README, the validation report and the dashboard."""
+"""Figures for the README and the validation report."""
 from __future__ import annotations
 
 import matplotlib

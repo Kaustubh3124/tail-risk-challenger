@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import base64
 
-from .pipeline import CHAMPION, root
+from . import evaluate
+from .pipeline import CANDIDATE, CHAMPION, root
 
 CSS = """
 @page{size:A4;margin:18mm 17mm}
@@ -51,6 +52,9 @@ def build(ev, rob, shap, cfg):
     c, g, gr, ch = s.loc["GJR-FHS+CP"], s.loc["GBM+CP"], s.loc["GBM"], s.loc[CHAMPION]
     h2 = abs(g.rate99 - 0.01) < abs(gr.rate99 - 0.01)
     h3 = g.capital < ch.capital
+    hold = ev["holdout"]["rows"]
+    k, t_k = evaluate.days_to_break(evaluate.leads(hold)["fair"])
+    var_only = evaluate.compare(hold, CANDIDATE, CHAMPION, "pin99")["t"]
     body = f"""
 <h1>Validation report: machine-learning challenger for VaR and Expected Shortfall</h1>
 <p class='sub'>Eight Indian equity books. Hold-out {days:,} trading days, 3 Jan 2022 to {end:%d %b %Y}. Student project on public
@@ -92,10 +96,11 @@ eight books. Red: ten or more breaches in 250 days. Capital: Basel 2.5 VaR charg
 <p>I gave the champion the conformal correction too, so that ML would not get credit for it. On the hold-out the correction made
 the champion worse (loss {ch.fz:.3f} without, {c.fz:.3f} with), so H1 was won against a weakened opponent. Against the plain
 champion the advantage falls to t = {vs_raw['t']:.2f}. This is a flaw in my own protocol. It is reported here and the protocol has
-not been edited.</p>
+not been edited. On the 99% quantile loss, which scores VaR alone, the challenger and the plain champion are level (t = {var_only:.2f}).</p>
 <h3>The gain is old</h3>
 {_fig('edge.png', 'Cumulative advantage of the challenger. A lasting edge would keep rising.')}
-<p>Dropping the challenger's five best days out of {days:,} lowers the t-statistic from {h1['t']:.2f} to {rob['t_without_best5']:.2f}.</p>
+<p>Dropping the challenger's {k} best days out of {days:,} moves the t-statistic from {h1['t']:.2f} to {-t_k:.2f}, which is no longer
+significant. Dropping 5 gives {rob['t_without_best5']:.2f}.</p>
 <h3>It depends somewhat on the random seed</h3>
 {_table(['Run', 'GBM+CP vs corrected champion', 'GBM+CP vs plain champion', 'GBM vs plain champion', 'GBM+CP 99% breach rate'],
         [[x['model'].replace('GBM', 'Main run', 1) if x['model'] == 'GBM' else x['model'], f"{x['cp_vs_cp']:.2f}", f"{x['cp_vs_raw']:.2f}", f"{x['raw']:.2f}", f"{x['rate99_cp']:.2%}"] for x in seeds])}
