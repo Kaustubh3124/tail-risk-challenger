@@ -1,6 +1,6 @@
 """tailrisk forecast   refit every model walk-forward (about 5 minutes on 4 cores)
 tailrisk robustness   seeds, pooling ablation, SHAP (about 3 minutes)
-tailrisk report       score the saved forecasts and write figures, tables and the report (seconds)
+tailrisk report       score the saved forecasts and write figures, tables, the report and the page (seconds)
 """
 from __future__ import annotations
 
@@ -42,13 +42,14 @@ def load_results():
 
 
 def report():
-    from . import charts, validation
+    from . import charts, validation, web
     ev, rob, shap = load_results()
     charts.all_figures(ev, shap, pl.root() / "docs" / "img")
     ev["holdout"]["summary"].to_csv(RES / "holdout_summary.csv")
     ev["holdout"]["books"].to_csv(RES / "holdout_by_book.csv", index=False)
     ev["design"]["summary"].to_csv(RES / "design_summary.csv")
     (pl.root() / "docs" / "validation_report.html").write_text(validation.build(ev, rob, shap, pl.config()))
+    (pl.root() / "docs" / "index.html").write_text(web.build(ev, rob), encoding="utf-8")
     print(ev["holdout"]["summary"].round(4).to_string())
     print("\nApproval rule:", *[f"\n  {'pass' if v else 'FAIL'}  {k}" for k, v in ev["checks"].items()])
 

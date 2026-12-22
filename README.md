@@ -3,11 +3,18 @@
 Can machine learning measure market tail risk better than the model a bank already uses, and would it
 survive the bank's own validation?
 
+[![The opening screen: daily losses in the Covid crash breaking through the model's limit](docs/img/page.png)](https://tail-risk-challenger-ahcsmzeuj5zmg8rd3jszhs.streamlit.app/)
+
+**[Play it in your browser](https://tail-risk-challenger-ahcsmzeuj5zmg8rd3jszhs.streamlit.app/).** Set the loss
+limits for a real year in Indian markets and see if you can beat both models. Then decide whether you would
+approve the ML one, and flip three switches to see how easily its win falls apart.
+
 I built two ML models that forecast next-day Value at Risk and Expected Shortfall for eight Indian
 equity books, and tested them against a strong conventional model on 1,188 days they had never seen.
 
 **Answer: the ML model passed the approval rule I had fixed in advance. I still recommend against
 replacing the existing model.** 93% of the gain came from 2022 and 2023, and from 2024 there is none.
+Without its four best days out of 1,188 the win is no longer significant.
 
 ![Cumulative advantage of the ML model](docs/img/edge.png)
 
@@ -29,7 +36,8 @@ What I checked after it passed:
 
 - **Wrong opponent.** My rule compared it with a champion that had the same conformal correction, which
   turned out to hurt the champion. Against the plain champion, t = −1.3: not significant.
-- **Luck.** Without its five best days, the win is no longer significant.
+- **Another score.** On the 99% quantile loss, which scores VaR alone, the challenger and the plain champion are
+  level (t = −0.04). GARCH-t is slightly lower than both, though not significantly, and it fails the other tests.
 - **Seeds.** Four runs all point the same way, but only three are significant.
 - **Is it even ML?** Pooling tail data across portfolios, with no ML, gives about a quarter of the GBM's gain.
 
@@ -45,6 +53,11 @@ What I checked after it passed:
 4. `conformal.py` corrects VaR online: up after a breach, slightly down otherwise.
 5. `backtest.py` has Kupiec, Christoffersen, Acerbi-Szekely, Diebold-Mariano, Basel zones and capital.
 6. `evaluate.py` applies the approval rule, and `robustness.py` attacks the result.
+7. `web.py` packs the saved results into `docs/index.html`, the playable page. It is one file with no
+   server behind it. `app.py` only shows it full screen on Streamlit.
+
+In the game, each day costs 1% of the limit plus whatever breaks through it. That is the 99% quantile loss
+minus a term that is the same for every player. `tests/test_page.py` checks the page's JavaScript against the Python.
 
 My first ML design lost to the champion on the design period, and got worse the more flexible it was.
 40 portfolios over the same days are nowhere near 40 times the information. Starting from the
@@ -68,7 +81,8 @@ streamlit run app.py
 pytest -q
 ```
 
-`tailrisk report` scores the saved forecasts in seconds. `tailrisk forecast` refits everything (about
+`tailrisk report` scores the saved forecasts and rebuilds the report and the page in seconds. You can also open
+`docs/index.html` directly. `tailrisk forecast` refits everything (about
 5 minutes on 4 cores) and `tailrisk robustness` reruns the extra checks (about 3 minutes).
 
 The most important test is `tests/test_leakage.py`: it deletes the future and checks that no forecast changes.

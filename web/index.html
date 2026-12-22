@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tail-risk challenger</title>
+<meta name="description" content="Set loss limits through a year of real market days and see if you can beat a standard risk model and a machine learning one.">
+<meta property="og:title" content="Can you beat the risk model?">
+<meta property="og:description" content="Set loss limits through a year of real market days, then decide whether a machine learning model should replace the standard one.">
+<meta property="og:image" content="https://raw.githubusercontent.com/Kaustubh3124/tail-risk-challenger/main/docs/img/page.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dff1f7' d='M0 0h32v32H0z'/%3E%3Cpath fill='%2306222e' d='M0 13h10v6h12v-4h10v17H0z'/%3E%3Cpath fill='%23ff2e7e' d='M13 0h6v27h-6z'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Archivo;src:url(data:font/woff2;base64,{{font}}) format("woff2");font-weight:400 800;font-stretch:100% 112%}
+{{css}}
+</style>
+</head>
+<body>
+
+<header id="hero" class="hero">
+  <canvas id="tape" role="img" aria-label="Large cap portfolio in the Covid crash. The model's loss limit is about 2 crore in February 2020 and gets deeper through March. On 23 March the portfolio lost 14.5 crore and broke through a limit of 10.1 crore."></canvas>
+
+  <nav aria-label="Page">
+    <b>Tail-risk challenger</b>
+    <span class="in">
+      <a href="#test">The test</a><a href="#verdict">The verdict</a><a href="#break">Break it</a><a href="#crash">Crashes</a><a href="#how">How it works</a>
+    </span>
+    <span>
+      <a href="https://github.com/Kaustubh3124/tail-risk-challenger/blob/main/docs/validation_report.pdf" target="_blank" rel="noopener">Report</a><a href="https://github.com/Kaustubh3124/tail-risk-challenger" target="_blank" rel="noopener">Code</a>
+    </span>
+  </nav>
+
+  <div id="pitch" class="pitch">
+    <h1>Can you beat the risk model?</h1>
+    <div>
+      <p>You run risk for a ₹100 crore portfolio of Indian shares. Each day, set a limit: the most it should lose tomorrow. Too shallow and a bad day breaks through. Too deep and you pay for it daily.</p>
+      <button id="start" class="big">Start the year</button>
+      <small>250 real days in about 45 seconds, against a standard bank-style model and my machine learning one.</small>
+    </div>
+  </div>
+
+  <p id="legend" class="legend">Each bar is one day’s loss. The dark ground is the model’s limit. Pink broke through.</p>
+  <p id="spike" class="spike"><b>₹14.5 crore gone in a day</b><br>Covid crash, 23 March 2020</p>
+
+  <div id="hud" class="hud" hidden>
+    <p class="day"><span>Day</span><b id="dayno">1</b><small>of 250</small></p>
+    <ol class="race" aria-label="Points so far">
+      <li><span>You</span><b id="p0">0.0</b><i id="h0"></i></li>
+      <li><span>Standard</span><b id="p1">0.0</b><i id="h1"></i></li>
+      <li><span>ML model</span><b id="p2">0.0</b><i id="h2"></i></li>
+    </ol>
+    <p class="ctl"><button id="pause">Pause</button><button id="fast" aria-pressed="false">Faster</button><button id="skip">Skip</button></p>
+    <p class="rule">Points: 1% of every limit, plus every crore that breaks through. Lowest wins.</p>
+  </div>
+  <div id="edge" class="edge" hidden>
+    <span class="grip" aria-hidden="true"><svg width="14" height="22" viewBox="0 0 14 22"><path d="M7 0l6 8H1zM7 22l6-8H1z" fill="currentColor"/></svg></span>
+    <p><b id="mine">₹3.0 crore</b><span id="hint"></span></p>
+  </div>
+  <p id="pop" class="pop" aria-hidden="true"></p>
+  <p id="say" class="sr" aria-live="polite"></p>
+</header>
+
+<section id="result" class="result" tabindex="-1" hidden>
+  <div class="head">
+    <h2 id="won">You beat both models.</h2>
+    <p id="ran"></p>
+  </div>
+  <div class="three">
+    <figure><figcaption><span>You <em>Winner</em></span><b id="r0"></b></figcaption><canvas id="c0" role="img"></canvas><p id="n0"></p></figure>
+    <figure><figcaption><span>Standard model <em>Winner</em></span><b id="r1"></b></figcaption><canvas id="c1" role="img"></canvas><p id="n1"></p></figure>
+    <figure><figcaption><span>ML model <em>Winner</em></span><b id="r2"></b></figcaption><canvas id="c2" role="img"></canvas><p id="n2"></p></figure>
+  </div>
+  <div class="after">
+    <p id="worst"></p>
+    <p><b>One year proves very little.</b> Never moving from ₹3 crore beats the standard model in {{year_flat}} of one-year stretches, yet over the full test it loses on {{flat_books}} of the 8 portfolios. The ML model beats the standard one in {{year_ml}} of one-year stretches, a coin flip. So the real test runs for almost five years.</p>
+    <p class="row"><button id="again" class="big">Play another year</button><a href="#test" class="big ghost">See the real test</a></p>
+  </div>
+</section>
+
+<section id="test" class="test">
+  <div class="head">
+    <h2>Then the models played for almost five years</h2>
+    <div>
+      <p>Every dot is one portfolio on one day: 8 portfolios, {{days}} days, January 2022 to October 2026. Losses go down, gains go up. A fair limit breaks about once in 100 days, so about {{expected}} of these {{dots}} dots should end up in the ground.</p>
+    </div>
+  </div>
+  <div id="models" class="pick" role="group" aria-label="Model"></div>
+  <div class="stage">
+    <canvas id="dots" role="img" aria-label="Loss as a multiple of the model's limit, for every portfolio and day. The table below has the totals."></canvas>
+    <div class="count" aria-live="polite"><b id="broke">92</b><span>broke through.<br>About {{expected}} expected.</span><p id="about"></p></div>
+    <p id="dottip" class="tip" hidden></p>
+  </div>
+  <details>
+    <summary>Show the numbers</summary>
+    <div class="scroll"><table>
+      <thead><tr><th>Model</th><th>Limits broken</th><th>Share of days (1% is right)</th><th>Coverage test passed</th><th>Loss-size test passed</th><th>Basel capital, share of portfolio</th></tr></thead>
+      <tbody>{{table}}</tbody>
+    </table></div>
+  </details>
+</section>
+
+<section id="verdict" class="verdict">
+  <div>
+    <h2>The ML model passed every test I set. <span>Would you sign it off?</span></h2>
+    <p>I fixed these four rules before scoring any model on these years. The ML model replaces the standard one only if it passes them all.</p>
+  </div>
+  <ol>
+    <li><b>Better forecasts than the standard model</b><span>Diebold-Mariano t = {{t}}, needed 1.64</span></li>
+    <li><b>Limits break about 1 day in 100</b><span>Kupiec test: {{kupiec}} of 8 portfolios pass, needed 7</span></li>
+    <li><b>Never in Basel’s red zone</b><span>Worst 250 days: {{worst250}} breaks. Red starts at 10</span></li>
+    <li><b>Losses beyond the limit are the size it said</b><span>Acerbi-Szekely test: {{es}} of 8 portfolios pass, needed 7</span></li>
+  </ol>
+  <div class="vote">
+    <button id="yes" aria-pressed="false">Approve it</button>
+    <button id="no" aria-pressed="false">Keep the standard model</button>
+    <p id="reply" aria-live="polite">Decide first. Then see what happened when I tried to break it.</p>
+  </div>
+</section>
+
+<section id="break" class="break">
+  <div class="head">
+    <h2>Take away {{k}} days out of {{days}} and the win is gone</h2>
+    <p>The hill is the ML model’s lead over the standard one, adding up day by day. The big number is its t-statistic. Each switch is a fair question about it, and any one of them knocks it below the pass mark.</p>
+  </div>
+  <div class="tools">
+    <div class="switches">
+      <div class="sw"><button id="drop" aria-pressed="false"><b>Remove its best days</b><span>Is it skill, or a few lucky days?</span></button>
+        <p class="step"><button id="less" aria-label="Remove fewer days">−</button><output id="kout">{{k}}</output><button id="more" aria-label="Remove more days">+</button></p></div>
+      <div class="sw"><button id="late" aria-pressed="false"><b>Count only from 2024</b><span>{{share}} of the lead was built in 2022 and 2023.</span></button></div>
+      <div class="sw"><button id="real" aria-pressed="false"><b>Face the standard model as banks would run it</b><span>My rule gave both models the same daily correction. It turned out to hurt the standard one.</span></button></div>
+    </div>
+    <div class="meter" aria-live="polite">
+      <p><b id="tval">{{t}}</b><span id="tsay">Better than luck</span></p>
+      <div class="bar"><i id="tbar"></i><s></s></div>
+      <small><span>0</span><span class="mark">Pass mark 1.64</span></small>
+    </div>
+  </div>
+  <div class="stage"><canvas id="hill" role="img" aria-label="Running total of the ML model's lead over the standard model"></canvas><p id="hilltip" class="tip" hidden></p></div>
+  <div class="call">
+    <p><b>My call: keep the standard model, and run the ML model beside it for another 250 trading days.</b></p>
+    <p>The ML model also needs slightly more capital: {{cap_ml}}% of the portfolio against {{cap_std}}%. And on the game’s score, the two are level over the full test.</p>
+  </div>
+</section>
+
+<section id="crash" class="crash">
+  <div class="head">
+    <h2>Models dig after the shock, not before it</h2>
+    <p id="crashsay" aria-live="polite"></p>
+  </div>
+  <div class="pickrow">
+    <div id="events" class="pick" role="group" aria-label="Crash"></div>
+    <label>Portfolio <select id="book"></select></label>
+  </div>
+  <div class="stage"><canvas id="replay" role="img" aria-label="Daily losses with both models' limits around the chosen crash"></canvas><p id="replaytip" class="tip" hidden></p></div>
+  <p class="key"><span class="k1">Standard model’s limit</span><span class="k2">ML model’s limit</span><span class="k3">Loss</span><span class="k4">Broke through the standard limit</span></p>
+</section>
+
+<section id="how" class="how">
+  <h2>How it works</h2>
+  <div class="cols">
+    <div><h3>The standard model</h3><p>GJR-GARCH tracks volatility, which jumps more after falls than after gains. The size of the worst losses then comes from the portfolio’s own past surprises. This is called filtered historical simulation.</p></div>
+    <div><h3>The ML model</h3><p>Gradient boosting learns how much deeper the limit should go when conditions change. The signals it leans on most are the market’s last five days and whether volatility is above its six-month level. A small daily correction then follows its mistakes.</p></div>
+    <div><h3>No peeking</h3><p>Every forecast uses only what was known the day before. The ML model learned from 40 random portfolios and never trained on the eight it is tested on. One of my tests deletes the future and checks that no forecast changes.</p></div>
+    <div><h3>What it can’t tell you</h3><p>The portfolios hold cash shares only. The share list is recent, so some failed companies may be missing and real losses could be worse. Prices are each day’s last trade, so moves can differ slightly from official closes. No test year has a crash as big as March 2020.</p></div>
+  </div>
+  <p class="links">
+    <a href="https://github.com/Kaustubh3124/tail-risk-challenger/blob/main/docs/validation_report.pdf" target="_blank" rel="noopener">Read the 5-page validation report</a>
+    <a href="https://github.com/Kaustubh3124/tail-risk-challenger/blob/main/docs/protocol.md" target="_blank" rel="noopener">See the rules I fixed in advance</a>
+    <a href="https://github.com/Kaustubh3124/tail-risk-challenger" target="_blank" rel="noopener">Get the code and data</a>
+  </p>
+  <p class="foot">Student project. Not investment advice. The limit is a one-day 99% Value at Risk. Points are the 99% quantile loss, the usual way to compare such limits.</p>
+</section>
+
+<script id="data" type="application/json">{{data}}</script>
+<script>
+{{score}}
+{{page}}
+</script>
+</body>
+</html>

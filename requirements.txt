@@ -1,11 +1,3 @@
-numpy
-pandas>=2.2
-pyarrow
-pyyaml
-scipy
-arch
-lightgbm
-joblib
-jax
-matplotlib
-streamlit
+# Only what the hosted page needs, so it starts quickly.
+# To run the models and tests: pip install -e ".[dev,app]"
+streamlit>=1.69
