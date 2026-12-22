@@ -52,8 +52,9 @@ def book_features(r, index, lam=0.94):
     }), s
 
 
-def panel(books, mkt, index, lam=0.94):
-    """Long table: (date, book) -> features, scale (EWMA vol at t), next-day return, target z."""
+def panel(books, sigma, mkt, index, lam=0.94):
+    """Long table: (date, book) -> features, scale (champion's volatility forecast), next-day return,
+    target z = next-day return / scale."""
     out = []
     for b in books.columns:
         r = books[b].dropna()
@@ -61,7 +62,8 @@ def panel(books, mkt, index, lam=0.94):
             continue
         f, s = book_features(r, index.reindex(r.index), lam)
         f = f.join(mkt)
-        f["scale"], f["next_ret"], f["book"] = s, r.shift(-1), b
+        f["gjr_ewma"] = np.log(sigma[b].reindex(r.index) / s)
+        f["scale"], f["next_ret"], f["book"] = sigma[b].reindex(r.index), r.shift(-1), b
         f["next_date"] = pd.Series(r.index, index=r.index).shift(-1)
         out.append(f)
     p = pd.concat(out).rename_axis("date").reset_index()

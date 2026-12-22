@@ -7,7 +7,7 @@ name = "tailrisk"
 version = "0.1.0"
 description = "ML challenger models for VaR and Expected Shortfall, tested the way a bank's validation team would"
 requires-python = ">=3.11"
-dependencies = ["numpy", "pandas>=2.2", "pyarrow", "pyyaml", "scipy", "arch", "lightgbm", "jax", "matplotlib"]
+dependencies = ["numpy", "pandas>=2.2", "pyarrow", "pyyaml", "scipy", "arch", "lightgbm", "joblib", "jax", "matplotlib"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
