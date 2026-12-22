@@ -1,0 +1,11 @@
+numpy
+pandas>=2.2
+pyarrow
+pyyaml
+scipy
+arch
+lightgbm
+joblib
+jax
+matplotlib
+streamlit

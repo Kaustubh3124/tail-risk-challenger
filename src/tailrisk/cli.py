@@ -1,0 +1,63 @@
+"""tailrisk forecast   refit every model walk-forward (about 5 minutes on 4 cores)
+tailrisk robustness   seeds, pooling ablation, SHAP (about 3 minutes)
+tailrisk report       score the saved forecasts and write figures, tables and the report (seconds)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import warnings
+
+import pandas as pd
+from joblib import Parallel, delayed
+
+from . import evaluate, pipeline as pl
+
+RES = pl.root() / "results"
+
+
+def forecast():
+    warnings.filterwarnings("ignore")
+    pl.forecasts(pl.config()).to_parquet(RES / "forecasts.parquet", index=False, compression="zstd")
+
+
+def robustness():
+    from . import robustness as rb
+    cfg = pl.config()
+    seeds = Parallel(n_jobs=3)(delayed(rb.seed_run)(s) for s in (1, 2, 3))
+    pd.concat(seeds).drop(columns="model").to_parquet(RES / "seeds.parquet", index=False)
+    _, train, desks = pl.inputs(cfg)
+    pooled = rb.pooled_fhs(train, desks, cfg)
+    pooled.to_parquet(RES / "pooled.parquet", index=False)
+    shap, trees = rb.explain(train, desks, cfg)
+    shap.to_csv(RES / "shap.csv")
+    (RES / "trees.json").write_text(json.dumps(trees))
+    out = rb.attack(pd.read_parquet(RES / "forecasts.parquet"), pooled, seeds, cfg)
+    (RES / "robustness.json").write_text(json.dumps(out, indent=1))
+
+
+def load_results():
+    ev = evaluate.evaluate(pd.read_parquet(RES / "forecasts.parquet"), pl.config())
+    return ev, json.loads((RES / "robustness.json").read_text()), pd.read_csv(RES / "shap.csv", index_col=0)
+
+
+def report():
+    from . import charts, validation
+    ev, rob, shap = load_results()
+    charts.all_figures(ev, shap, pl.root() / "docs" / "img")
+    ev["holdout"]["summary"].to_csv(RES / "holdout_summary.csv")
+    ev["holdout"]["books"].to_csv(RES / "holdout_by_book.csv", index=False)
+    ev["design"]["summary"].to_csv(RES / "design_summary.csv")
+    (pl.root() / "docs" / "validation_report.html").write_text(validation.build(ev, rob, shap, pl.config()))
+    print(ev["holdout"]["summary"].round(4).to_string())
+    print("\nApproval rule:", *[f"\n  {'pass' if v else 'FAIL'}  {k}" for k, v in ev["checks"].items()])
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="tailrisk", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command", choices=["forecast", "robustness", "report"])
+    globals()[ap.parse_args(argv).command]()
+
+
+if __name__ == "__main__":
+    main()
