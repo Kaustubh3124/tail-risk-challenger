@@ -8,12 +8,12 @@ from .pipeline import CHAMPION, root
 CSS = """
 @page{size:A4;margin:18mm 17mm}
 :root{--ink:#22262c;--soft:#5b6470;--line:#d9dde3;--ok:#0f7b6c;--bad:#c2452d}
-body{font:10.5pt/1.5 'Source Sans 3','Segoe UI',Arial,sans-serif;color:var(--ink);max-width:820px;margin:auto;background:#fff}
+body{font:10pt/1.45 'Source Sans 3','Segoe UI',Arial,sans-serif;color:var(--ink);max-width:820px;margin:auto;background:#fff}
 h1{font-size:21pt;line-height:1.2;margin:0 0 4px}h2{font-size:13.5pt;margin:26px 0 6px;break-after:avoid}
 h3{font-size:11pt;margin:16px 0 4px;break-after:avoid}p{margin:6px 0}.sub{color:var(--soft)}
 table{border-collapse:collapse;width:100%;margin:10px 0;font-size:9.3pt;break-inside:avoid;font-variant-numeric:tabular-nums}
 th{text-align:left;border-bottom:1.5px solid var(--ink);padding:4px 7px;font-weight:600}td{border-bottom:1px solid var(--line);padding:4px 7px}
-td:not(:first-child),th:not(:first-child){text-align:right}.t td,.t th{text-align:left!important}
+td:first-child{white-space:nowrap}.t td:first-child{white-space:normal}td:not(:first-child),th:not(:first-child){text-align:right}.t td,.t th{text-align:left!important}
 img{width:100%;margin:6px 0}figure{margin:12px 0;break-inside:avoid}figcaption{font-size:9pt;color:var(--soft)}
 .ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
 .box{border:1px solid var(--line);background:#f6f7f9;padding:10px 16px;margin:14px 0;break-inside:avoid}
