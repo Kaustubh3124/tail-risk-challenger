@@ -3,11 +3,12 @@
 Can machine learning measure market tail risk better than the model a bank already uses, and would it
 survive the bank's own validation?
 
-[![The opening screen: daily losses in the Covid crash breaking through the model's limit](docs/img/page.png)](https://tail-risk-challenger-ahcsmzeuj5zmg8rd3jszhs.streamlit.app/)
+[![The opening screen: daily losses in the Covid crash breaking through the model's limit](docs/img/page.png)](https://kaustubh3124.github.io/tail-risk-challenger/)
 
-**[Play it in your browser](https://tail-risk-challenger-ahcsmzeuj5zmg8rd3jszhs.streamlit.app/).** Set the loss
+**[Play it in your browser](https://kaustubh3124.github.io/tail-risk-challenger/).** Set the loss
 limits for a real year in Indian markets and see if you can beat both models. Then decide whether you would
 approve the ML one, and flip three switches to see how easily its win falls apart.
+(The same page also runs on [Streamlit](https://tail-risk-challenger-ahcsmzeuj5zmg8rd3jszhs.streamlit.app/).)
 
 I built two ML models that forecast next-day Value at Risk and Expected Shortfall for eight Indian
 equity books, and tested them against a strong conventional model on 1,188 days they had never seen.
@@ -54,7 +55,8 @@ What I checked after it passed:
 5. `backtest.py` has Kupiec, Christoffersen, Acerbi-Szekely, Diebold-Mariano, Basel zones and capital.
 6. `evaluate.py` applies the approval rule, and `robustness.py` attacks the result.
 7. `web.py` packs the saved results into `docs/index.html`, the playable page. It is one file with no
-   server behind it. `app.py` only shows it full screen on Streamlit.
+   server behind it. GitHub Pages serves it (`index.html` in the main folder only forwards to it), and
+   `app.py` shows the same file on Streamlit.
 
 In the game, each day costs 1% of the limit plus whatever breaks through it. That is the 99% quantile loss
 minus a term that is the same for every player. `tests/test_page.py` checks the page's JavaScript against the Python.
