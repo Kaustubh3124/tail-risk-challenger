@@ -28,7 +28,8 @@ Basel's red zone has a 3% chance of noticing within a year.
    how often the limit breaks, when, and how deep.
 3. **Train an inspector.** A small neural network learns from many markets and places the bets. In two simulated
    worlds, where the truth is known, its bets gather 86% and 74% of all the evidence there is against historical
-   simulation.
+   simulation. Nobody has to trust the network. If it is wrong it loses money, and it still cannot prove a right model
+   wrong more than 1 time in 20.
 4. **Build a limit that is hard to prove wrong.** Five models bet against each other in a room and agree on one limit.
    Whatever markets do, nobody inside can get rich betting against it.
 

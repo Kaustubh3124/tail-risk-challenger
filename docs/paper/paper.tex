@@ -1,7 +1,7 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,microtype,amsmath,amssymb,amsthm,booktabs,graphicx,caption,enumitem}
-\usepackage[margin=2.2cm]{geometry}
+\usepackage[margin=2.2cm,top=2cm,bottom=2.2cm]{geometry}
 \usepackage[hidelinks]{hyperref}
 \captionsetup{font=small,labelfont=bf}
 \newtheorem{prop}{Proposition}
@@ -126,6 +126,12 @@ $-\ln x\le 1/(ex)$ and (\ref{kkt}) with $j=0$ give $\E_Q[|\ln X_t|\mid\F_{t-1}]\
 For the last claim let $n\to\infty$. Then $a_n\to1$, and $\kl(1\,\|\,\alpha)=\ln(1/\alpha)$.
 \end{proof}
 
+\begin{figure}[t]\centering
+\includegraphics[width=.94\textwidth]{limit.pdf}
+\caption{What can be learned from breaks alone when they come at random. Left: the least average time to a proof. Right: the chance of being caught
+within 250 days.}\label{fig:limit}
+\end{figure}
+
 At the 5\% level, every test that is certain to catch the model in the end needs $\ln 20=3.0$ nats on average. If each day is
 worth $D$ nats, no such test is faster than $3.0/D$ days on average. The bettor who knows the truth gains $D_t$ a day on average, so it reaches \rs20 after 3.0 nats plus whatever
 the last win overshoots. In this sense the best test is a bet.
@@ -161,12 +167,6 @@ with a chance of only \RedRight{} a year, and pays for that by missing this limi
 The second term is the information that today's news holds about tomorrow's break. It can be large even when $\bar q=p$, that is, when the
 count is exactly right. The third ticket adds one more source: how deep the loss goes.
 
-\begin{figure}[t]\centering
-\includegraphics[width=.94\textwidth]{limit.pdf}
-\caption{What can be learned from breaks alone when they come at random. Left: the least average time to a proof. Right: the chance of being caught
-within 250 days.}\label{fig:limit}
-\end{figure}
-
 \section{The inspector}
 
 The best split needs the truth, which nobody has. The inspector replaces it with a belief about tomorrow's loss and bets as if
@@ -183,10 +183,13 @@ volatility follows nearly the same law everywhere was shown for shares by Rosenb
 \paragraph{The bet.} Given the belief, the best split is a small concave problem. Cover's (1984) algorithm solves it for all
 markets and days at once, and (\ref{kkt}) tells how far from the best the answer can be.
 
+\paragraph{Why a black box is acceptable here.} Nobody has to trust the network. If its beliefs are wrong it loses money, but by
+Proposition~\ref{ville} it still cannot prove a right model wrong with a chance above 5\%. Anyone who has the list of bets can check
+the verdict with a calculator.
+
 \paragraph{The safety net.} Only half of the money follows the network. The other half follows GREM, the published rule of Wang,
 Wang and Ziegel, which picks its stakes from the past record alone. If the network is fooled, the inspector still has half of what the
 published rule makes. This was needed: in the design years a version without the net lost everything on the Korean won, a managed currency.
-Proposition~\ref{ville} holds however the money is split.
 
 \paragraph{The competition.} The \emph{volatility inspector} bets in the same way, but takes its belief from a GJR-GARCH model, without
 machine learning. The \emph{published rule} is GREM alone. The \emph{counter} uses the same kind of rule and sees only whether the 99\% limit broke. The
