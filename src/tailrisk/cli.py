@@ -1,6 +1,11 @@
 """tailrisk forecast   refit every model walk-forward (about 5 minutes on 4 cores)
 tailrisk robustness   seeds, pooling ablation, SHAP (about 3 minutes)
 tailrisk report       score the saved forecasts and write figures, tables, the report and the page (seconds)
+
+Second study, betting against risk models:
+tailrisk markets      download 36 other markets and run the conventional models on them
+tailrisk race         every inspector against every model on every market
+tailrisk lab          the same inspectors in two artificial worlds where the truth is known
 """
 from __future__ import annotations
 
@@ -36,6 +41,25 @@ def robustness():
     (RES / "robustness.json").write_text(json.dumps(out, indent=1))
 
 
+def markets():
+    from . import markets as m
+    warnings.filterwarnings("ignore")
+    m.main(pl.config())
+
+
+def race():
+    from . import race as r
+    warnings.filterwarnings("ignore")
+    r.main(pl.config())
+
+
+def lab():
+    from . import inspector, lab as l, markets as m
+    ret = m.returns("1990-01-01")
+    runs = l.run(inspector.panel(ret, {k: m.eligible(r) for k, r in ret.items()}))
+    l.table(runs).to_csv(RES / "second" / "lab.csv")
+
+
 def load_results():
     ev = evaluate.evaluate(pd.read_parquet(RES / "forecasts.parquet"), pl.config())
     return ev, json.loads((RES / "robustness.json").read_text()), pd.read_csv(RES / "shap.csv", index_col=0)
@@ -56,7 +80,7 @@ def report():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="tailrisk", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["forecast", "robustness", "report"])
+    ap.add_argument("command", choices=["forecast", "robustness", "report", "markets", "race", "lab"])
     globals()[ap.parse_args(argv).command]()
 
 

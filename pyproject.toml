@@ -12,6 +12,7 @@ dependencies = ["numpy", "pandas>=2.2", "pyarrow", "pyyaml", "scipy", "arch", "l
 [project.optional-dependencies]
 dev = ["pytest"]
 app = ["streamlit>=1.69"]
+markets = ["rdata"]
 
 [project.scripts]
 tailrisk = "tailrisk.cli:main"
