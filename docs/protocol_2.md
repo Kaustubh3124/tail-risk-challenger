@@ -127,3 +127,15 @@ left out. Only Venezuela has any (four days). The study was then run a second ti
 | H5, portfolios on which HS is proved wrong | 8 of 8 | 8 of 8 |
 
 All five hypotheses hold in both runs. The tables in the paper and on the page come from the second one.
+
+**Two checks added after the test.** Both questions came up while I was writing the paper, so neither was planned. Same
+days, same networks, same rules (`afterwards` in `src/tailrisk/race.py`).
+
+| | Proofs by the AI | Proofs by the volatility inspector | Average 99% limit | Fissler-Ziegel loss |
+|---|---|---|---|---|
+| GJR-FHS | 143 | 38 | 2.26% | −4.014 |
+| GJR-FHS raised to the room's average | 120 | 25 | 2.30% | −4.016 |
+| The room without the AI | 131 | 49 | 2.25% | −4.015 |
+| The room | 26 | 15 | 2.30% | −4.037 |
+
+Caution explains a part of the room's advantage, and the network nearly all of the rest.

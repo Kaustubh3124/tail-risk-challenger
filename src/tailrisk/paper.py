@@ -106,11 +106,16 @@ def world_numbers():
 
 
 def room_numbers():
-    day, s = per_day(), web.summary()
+    day, s, after = per_day(), web.summary(), web.second("afterwards.csv").set_index("model")
+    raised, four = after.loc["GJR-FHS raised"], after.loc["Room without AI"]
     share = web.second("world_room.parquet").groupby("book")[[f"share_{m}" for m in race.MEMBERS]].mean()
     return {"RoomRate": pct(day.b99["Exchange"], 2), "RoomLimit": pct(day.var99["Exchange"], 2),
-            "HsLimit": pct(day.var99["HS"], 2), "RoomLoss": f"${day.fz['Exchange']:.3f}$",
-            "AiLoss": f"${day.fz['AI']:.3f}$", "GjrLoss": f"${day.fz['GJR-FHS']:.3f}$",
+            "HsLimit": pct(day.var99["HS"], 2), "GjrLimit": pct(day.var99["GJR-FHS"], 2),
+            "RaisedProofs": int(raised["AI"]), "RaisedVolProofs": int(raised["volatility"]),
+            "FourProofs": int(four["AI"]), "FourVolProofs": int(four["volatility"]),
+            "RaisedLoss": f"${raised.fz:.3f}$", "FourLoss": f"${four.fz:.3f}$",
+            "RoomLoss": f"${day.fz['Exchange']:.3f}$", "AiLoss": f"${day.fz['AI']:.3f}$",
+            "GjrLoss": f"${day.fz['GJR-FHS']:.3f}$",
             "RoomProofs": int(s.proofs["AI", "Exchange"]), "GjrProofs": int(s.proofs["AI", "GJR-FHS"]),
             "RoomVolProofs": int(s.proofs["volatility", "Exchange"]), "OwnVolProofs": int(s.proofs["volatility", "AI"]),
             "GjrVolProofs": int(s.proofs["volatility", "GJR-FHS"]), "AiShare": pct(share["share_AI"].mean()),

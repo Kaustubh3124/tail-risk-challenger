@@ -119,11 +119,29 @@ def study(f, train, losses, ask=None, start=None, refits=ai.REFITS, vol_past=Non
     own = room[["next_date", "book", *limits]].merge(rest, on=["next_date", "book"])
     f = pd.concat([f, own.assign(model="Exchange")])
     past = vol_past if vol_past is not None else f[f["model"] == "HS"]
-    f = bet(f, tail, pooled_tail(past, tail))
+    vol_tail = pooled_tail(past, tail)
+    f = bet(f, tail, vol_tail)
     runs, years = attack_all(f, losses, jobs)
     mean = f[f["model"].isin(MEMBERS)].groupby(["next_date", "book"], as_index=False)[[*limits, "loss"]].mean()
     return {"days": f, "nets": nets, "room": room, "runs": runs, "years": years, "kinds": kinds(f),
-            "scores": scores(pd.concat([f, mean.assign(model="Average")]))}
+            "scores": scores(pd.concat([f, mean.assign(model="Average")])), "tail": tail, "vol_tail": vol_tail}
+
+
+def afterwards(o, losses, jobs=4):
+    """Two checks added after the test (see the end of docs/protocol_2.md). Is the room hard to prove wrong only because
+    its limits are a little higher than those of GJR-FHS? And how good is a room without the AI?"""
+    f, limits = o["days"], ["var975", "var99", "es975"]
+    best, room, rest = (f[f["model"] == m] for m in ("GJR-FHS", "Exchange", "HS"))
+    raised = best[limits] * room["var99"].mean() / best["var99"].mean()
+    four = exchange.trade(f, MEMBERS[:4])[["next_date", "book", *limits]]
+    four = four.merge(rest.drop(columns=["model", *limits]), on=["next_date", "book"])
+    g = pd.concat([best.assign(model="GJR-FHS raised", **raised), four.assign(model="Room without AI")])
+    g = bet(g, o["tail"], o["vol_tail"])
+    runs = pd.concat([o["runs"], attack_all(g, losses, jobs)[0]])
+    rows = ["GJR-FHS", "GJR-FHS raised", "Room without AI", "Exchange"]
+    proofs = runs.groupby(["model", "inspector"])["proof"].sum().unstack().loc[rows, INSPECTORS].astype(int)
+    s = pd.concat([o["scores"], scores(g)]).groupby("model")[["days", "var99", "b99", "fz"]].sum()
+    return proofs.join(s[["var99", "b99", "fz"]].div(s["days"], axis=0))
 
 
 def redraw(diff, days, draws=10000, seed=0):
@@ -232,6 +250,7 @@ def main(cfg):
     v = verdicts(world)
     v.to_csv(root() / "results" / "second" / "verdicts.csv", index=False)
     print(v.round(4).to_string())
+    afterwards(world, moves).to_csv(root() / "results" / "second" / "afterwards.csv")
     g, ask, own = india(cfg)
     refits = ["2020-01-01", "2023-01-01", "2026-01-01"]
     home = study(g, train, own, ask=ask, start="2022-01-01", vol_past=past, refits=refits)

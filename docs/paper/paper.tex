@@ -14,6 +14,9 @@
 \title{How fast can a wrong risk model be caught?}
 \author{Kaustubh\\[2pt]\small\url{https://github.com/Kaustubh3124/tail-risk-challenger}}
 \date{Working paper, December 2026}
+\makeatletter  % less room above the bold run-in headings
+\renewcommand{\paragraph}{\@startsection{paragraph}{4}{\z@}{1.4ex plus .4ex minus .2ex}{-1em}{\normalfont\normalsize\bfseries}}
+\makeatother
 \begin{document}
 \maketitle
 
@@ -26,7 +29,7 @@ let it place the bets. In two simulated worlds, where the truth is known, its be
 is against historical simulation, long the most common method in banks. On \Markets{} real markets from 1990 to 2026, which played
 no part in building it, the inspector proves historical simulation wrong once every \HsAi{} years. Basel's red zone needs
 \HsRed{}. Finally, five models bet against each other. The limit they agree on is the hardest to prove wrong: once every
-\RoomAi{} market-years, against \GjrAi{} for the best conventional model.
+\RoomAi{} market-years, against \GjrAi{} for the best conventional model. It owes this to the network, which is one of the five.
 \end{abstract}
 
 \section{The problem}
@@ -300,10 +303,14 @@ The proposition says nothing about an outsider with better knowledge. So the tes
 simulation, RiskMetrics, GARCH-t, GJR-FHS and the AI's own limits.
 
 It is hard. The inspector needs \RoomAi{} market-years per proof, against \GjrAi{} for GJR-FHS: \RoomProofs{} proofs instead of \GjrProofs{}. Since the AI is itself a member, the volatility inspector is the fairer judge. It agrees, with
-\RoomVolProofs{} proofs against the room, \OwnVolProofs{} against the AI's limits and \GjrVolProofs{} against GJR-FHS. This is not bought with higher limits. The room's 99\% limit averages \RoomLimit{} and broke on \RoomRate{} of days. That of historical simulation averages \HsLimit{}.
+\RoomVolProofs{} proofs against the room, \OwnVolProofs{} against the AI's limits and \GjrVolProofs{} against GJR-FHS.
 The room's limits are also more accurate than those of GJR-FHS (Fissler--Ziegel loss \RoomLoss{} against \GjrLoss{}). The AI's own limits do slightly better still (\AiLoss{}), so the room is the safest choice and not the sharpest.
 
 On average the AI owns \AiShare{} of the money, but it is not the richest member everywhere. On \NotRichest{} of the \Markets{} markets another model is. On the Japanese yen RiskMetrics holds \YenEwma{} and the AI \YenAi{}. The room finds out by itself where the network is not the best judge.
+
+\paragraph{Two checks added after the test.} \emph{Is the room only more cautious?} Its 99\% limit averages \RoomLimit{} and broke on \RoomRate{} of days. The limit of historical simulation averages \HsLimit{}, that of GJR-FHS \GjrLimit{}.
+I raised GJR-FHS to the room's average. The AI still proves it wrong \RaisedProofs{} times and the volatility inspector \RaisedVolProofs{} times, and its loss hardly moves (\RaisedLoss{}). So caution explains about half of the gap that the volatility inspector sees, and almost none of the gap in accuracy.
+\emph{Is it the room or the AI?} A room without the AI is no better than GJR-FHS: \FourProofs{} and \FourVolProofs{} proofs, and a loss of \FourLoss{}. Betting passes on what the best member knows. It adds no knowledge of its own.
 
 \section{India, 2022 to 2026}
 

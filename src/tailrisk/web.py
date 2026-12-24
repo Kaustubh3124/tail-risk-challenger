@@ -180,11 +180,12 @@ def facts():
     k = second("world_kinds.parquet").groupby("model")[["days", "all", "expected"]].sum().loc["GJR-FHS"]
     t = second("lab.csv").set_index(["Unnamed: 0", "Unnamed: 1"]).loc["storms"]
     ratio = second("design_verdicts.csv").estimate / second("verdicts.csv").estimate
+    without = second("afterwards.csv").set_index("model").loc["Room without AI"]
     lucky = s.markets["AI", "HS"] * .05 / .95            # proofs of a right model that restarts after each one
     days = scores[scores["model"] == "HS"].groupby("book")["days"].sum().iloc[0]
     return {"market_years": f"{s.market_years['AI', 'HS']:,.0f}", "right_proofs": f"{np.ceil(lucky):.0f}",
             "room_proofs": f"{s.proofs['AI', 'Exchange']:.0f}", "gjr_proofs": f"{s.proofs['AI', 'GJR-FHS']:.0f}",
-            "hs_proofs": f"{s.proofs['AI', 'HS']:.0f}", "days": f"{days:,}",
+            "hs_proofs": f"{s.proofs['AI', 'HS']:.0f}", "four_proofs": f"{without['AI']:.0f}", "days": f"{days:,}",
             "false_ai": f"{t['AI caught']['right']:.1%}", "false_kupiec": f"{t['kupiec caught']['right']:.1%}",
             "lab_markets": f"{t.markets['hs']:.0f}", "low_ai": f"{simple['ai']:.1f}",
             "low_count": f"{simple['often']:.1f}", "expected": f"{250 * k.expected / k.days:.1f}",

@@ -51,8 +51,9 @@ If a model were right, an inspector that bets would prove it wrong at most twice
 ![Every proof by the AI inspector, by market and date: 716 against historical simulation, 26 against the room](docs/img/proofs.png)
 
 - The AI inspector proves historical simulation wrong once every 1.4 market-years. The red zone needs 12.7.
-- Against the room it needs 39 market-years, against the best conventional model 7.1. The room does not get there by
-  asking for more money. Its 99% limit averages 2.30%, that of historical simulation 2.34%.
+- Against the room it needs 39 market-years, against the best conventional model 7.1. Part of that is caution: the
+  room's 99% limit averages 2.30%, against 2.26%. Raised to the same average, the conventional model is still proved
+  wrong 120 times by the AI and 25 times by the inspector without ML. For the room it is 26 and 15 times.
 - On eight Indian portfolios, 2022 to 2026, it proves historical simulation wrong on 8 of 8. The textbook test (Kupiec)
   had passed the same model on 7 of 8.
 - I wrote down five predictions before I ran the test years ([protocol](docs/protocol_2.md)). All five held.
@@ -61,6 +62,8 @@ If a model were right, an inspector that bets would prove it wrong at most twice
 
 - **The effects shrank.** On the years I built it on, they were 1.3 to 3.1 times as large.
 - **The AI is overconfident against good models.** Against GJR-FHS it expected 1.3 nats of evidence a year and got 0.5.
+- **The room lives off the network.** Take the AI out, and the room is no better than the best conventional model: 131
+  proofs instead of 26.
 - **It is not always the best tool.** If a limit is simply 15% too low every day, a plain count finds it sooner. And
   against historical simulation an inspector without machine learning does nearly as well.
 - **The data has gaps.** Share indices and gold end in 2015, because the public source does. One data error turned up
