@@ -6,6 +6,7 @@ Second study, betting against risk models:
 tailrisk markets      download 36 other markets and run the conventional models on them
 tailrisk race         every inspector against every model on every market
 tailrisk lab          the same inspectors in two artificial worlds where the truth is known
+tailrisk paper        numbers, figures and PDF of the paper (seconds; the PDF needs pdflatex)
 """
 from __future__ import annotations
 
@@ -61,6 +62,11 @@ def lab():
     l.table(runs).to_csv(RES / "second" / "lab.csv")
 
 
+def paper():
+    from . import paper as p
+    p.build()
+
+
 def load_results():
     ev = evaluate.evaluate(pd.read_parquet(RES / "forecasts.parquet"), pl.config())
     return ev, json.loads((RES / "robustness.json").read_text()), pd.read_csv(RES / "shap.csv", index_col=0)
@@ -83,7 +89,7 @@ def report():
 
 def main(argv=None):
     ap = argparse.ArgumentParser("tailrisk", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["forecast", "robustness", "report", "markets", "race", "lab"])
+    ap.add_argument("command", choices=["forecast", "robustness", "report", "markets", "race", "lab", "paper"])
     globals()[ap.parse_args(argv).command]()
 
 

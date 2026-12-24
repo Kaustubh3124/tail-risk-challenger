@@ -19,7 +19,8 @@ from .pipeline import root
 
 GITHUB = "https://raw.githubusercontent.com/"
 FILES = {"fx.csv": "datasets/exchange-rates/main/data/daily.csv",
-         "brent.csv": "datasets/oil-prices/main/data/brent-daily.csv", "gas.csv": "datasets/natural-gas/main/data/daily.csv"}
+         "brent.csv": "datasets/oil-prices/main/data/brent-daily.csv",
+         "gas.csv": "datasets/natural-gas/main/data/daily.csv"}
 INDICES = {"SP500": "S&P 500", "DJ": "Dow Jones", "NASDAQ": "Nasdaq", "FTSE": "FTSE 100", "DAX": "DAX", "CAC": "CAC 40",
            "SMI": "SMI", "EURSTOXX": "Euro Stoxx 50", "NIKKEI": "Nikkei 225", "HSI": "Hang Seng", "SSEC": "Shanghai",
            "GOLD": "Gold"}

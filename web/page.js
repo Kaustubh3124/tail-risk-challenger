@@ -858,7 +858,14 @@
     c.fillText("Basel’s rule looks at one year", w - side, y(1) - 8);
     c.textAlign = "left";
     c.fillStyle = C.snow;
-    c.font = font(w < 700 ? 19 : 44, 780);
+    let size = 46; // the largest that stays inside the dark ground
+    const fits = () => {
+      let q = Q1;
+      while (q > Q0 && y(least(q)) > y(1) - 16 - 0.75 * size) q -= 2e-4;
+      return side + c.measureText("Impossible").width + 12 < x(q);
+    };
+    do c.font = font((size -= 2), 780);
+    while (size > 14 && !fits());
     c.fillText("Impossible", side, y(1) - 12);
     const px = x(often),
       py = y(Math.min(TOP + 0.6, least(often)));
@@ -1130,38 +1137,40 @@
   function drawPurse() {
     const [c, w, h] = fit(purse),
       side = gutter(w),
-      small = w < 700,
+      tiny = w < 700,
+      wide = (w - 2 * side) / 5,
+      small = wide < 205,
       top = 54,
       foot = h - (small ? 62 : 70),
-      wide = (w - 2 * side) / 5,
       { limit, p } = roomToday();
     c.fillStyle = "rgba(169,203,216,.35)";
     c.fillRect(0, top, w, 1.5);
-    c.font = font(small ? 13 : 15, 650);
+    c.font = font(tiny ? 13 : 15, 650);
     c.fillStyle = C.mist;
     c.textBaseline = "bottom";
     c.textAlign = "left";
     c.fillText("₹5 is all the money there is", side, top - 8);
     c.textAlign = "right";
-    c.fillText(small ? `Limit ${pct(limit)}` : `Tomorrow’s limit: a loss of ${pct(limit)}`, w - side, top - 8);
+    c.fillText(tiny ? `Limit ${pct(limit)}` : `Tomorrow’s limit: a loss of ${pct(limit)}`, w - side, top - 8);
     N.view.forEach((v, i) => {
       const x = side + i * wide,
-        bar = wide - (small ? 6 : 14),
+        bar = wide - (tiny ? 6 : 14),
         y = foot - v * (foot - top);
       c.fillStyle = i === 4 ? C.ml : C.loss;
       c.fillRect(x, y, bar, foot - y);
       c.fillStyle = C.snow;
       c.textAlign = "left";
       c.textBaseline = "bottom";
-      c.font = font(small ? 17 : 26, 750);
+      c.font = font(tiny ? 17 : 26, 750);
       c.fillText("₹" + (v * 5).toFixed(2), x, y - 5);
       c.textBaseline = "top";
-      c.font = font(small ? 13 : 15, 650);
-      if (small) SHORT[i].forEach((s, k) => c.fillText(s, x, foot + 26 + 15 * k));
+      c.font = font(tiny ? 13 : 15, 650);
+      if (small) (tiny ? SHORT[i] : NAMES[i].split(/(?<=l) /)).forEach((s, k) => c.fillText(s, x, foot + 26 + 16 * k));
       else c.fillText(NAMES[i], x, foot + 10);
       c.fillStyle = C.mist;
       c.font = font(13.5);
-      c.fillText(small ? pct(p[i]) : `sees a ${pct(p[i])} chance of a break`, x, foot + (small ? 8 : 32));
+      const seen = tiny ? pct(p[i]) : small ? `${pct(p[i])} chance` : `sees a ${pct(p[i])} chance of a break`;
+      c.fillText(seen, x, foot + (small ? 8 : 32));
     });
   }
   function roomSay() {

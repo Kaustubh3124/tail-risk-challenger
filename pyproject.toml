@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tailrisk"
 version = "0.1.0"
-description = "ML challenger models for VaR and Expected Shortfall, tested the way a bank's validation team would"
+description = "How fast can a wrong risk model be caught? Betting against VaR and Expected Shortfall models"
 requires-python = ">=3.11"
 dependencies = ["numpy", "pandas>=2.2", "pyarrow", "pyyaml", "scipy", "arch", "lightgbm", "joblib", "jax", "matplotlib"]
 
