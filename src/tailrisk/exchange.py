@@ -83,7 +83,8 @@ def trade(f, members):
     wide = f.pivot(index="next_date", columns=["book", "model"], values=["var975", "var99", "es975", "loss"])
     books = sorted(f["book"].unique())
     col = lambda c, b, m: wide[c, b, m].to_numpy() if (c, b, m) in wide else np.full(len(wide), np.nan)
-    q = np.stack([[[col(c, b, m) for c in ("var975", "var99", "es975")] for m in members] for b in books]).transpose(3, 0, 1, 2)
+    q = np.stack([[[col(c, b, m) for c in ("var975", "var99", "es975")] for m in members] for b in books])
+    q = q.transpose(3, 0, 1, 2)                               # day, market, member, number
     loss = np.stack([col("loss", b, members[0]) for b in books], 1)
     there = np.isfinite(q).all((2, 3)) & np.isfinite(loss)
     lim, w = map(np.asarray, _run(np.nan_to_num(q, nan=1.), np.nan_to_num(loss), there))

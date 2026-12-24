@@ -87,7 +87,8 @@ def _train(p, x, y, steps, batch, rate, decay, key):
         m = jax.tree.map(lambda a, b: .9 * a + .1 * b, m, g)
         v = jax.tree.map(lambda a, b: .999 * a + .001 * b * b, v, g)
         r = rate * .5 * (1 + jnp.cos(jnp.pi * i / steps))
-        p = jax.tree.map(lambda q, a, b: q - r * (a / (1 - .9 ** (i + 1.))) / (jnp.sqrt(b / (1 - .999 ** (i + 1.))) + 1e-8), p, m, v)
+        big, small = 1 - .9 ** (i + 1.), 1 - .999 ** (i + 1.)
+        p = jax.tree.map(lambda q, a, b: q - r * (a / big) / (jnp.sqrt(b / small) + 1e-8), p, m, v)
         return (p, m, v), None
     zero = jax.tree.map(jnp.zeros_like, p)
     return jax.lax.scan(step, (p, zero, zero), jnp.arange(steps))[0][0]
@@ -119,27 +120,34 @@ class Network:
         """Size of a typical bad day tomorrow, as a return."""
         return self._scale(f) * f["now"].to_numpy()
 
+    def numbers(self):
+        """Everything the page needs to have the same belief in JavaScript (web/inspector.js)."""
+        losses = {"in": np.s_[:], "in0": np.s_[:], "out": np.s_[:, :1], "out0": np.s_[:1], "skip": np.s_[:, :1]}
+        return {"mean": self.mean.tolist(), "sd": self.sd.tolist(), "tail": self.tail.tolist(),
+                "p": [{k: np.asarray(p[k], float)[part].tolist() for k, part in losses.items()} for p in self.p]}
+
 
 def _refit(train, ask, day, until, changes):
     net = Network(**changes).fit(train[train["next_date"] < day].dropna())
     new = ask[(ask["date"] >= day) & (ask["date"] < until)]
-    return new[["date", "book"]].assign(sigma=net.sigma(new), refit=day), net.tail
+    return new[["date", "book"]].assign(sigma=net.sigma(new), refit=day), net.numbers()
 
 
 def walk_forward(train, ask=None, refits=REFITS, jobs=4, **changes):
     """Beliefs for the days in `ask` (default: the training markets themselves), from networks that were trained
     only on days before their refit date.
 
-    Returns the scale per market and day, and the tail multiples per refit date."""
+    Returns the scale per market and day, the tail multiples per refit date, and the networks themselves."""
     ask = (train if ask is None else ask).dropna(subset=INPUTS)
     days = [pd.Timestamp(d) for d in refits] + [pd.Timestamp.max]
     done = Parallel(n_jobs=jobs)(delayed(_refit)(train, ask, a, b, changes) for a, b in zip(days[:-1], days[1:]))
-    return pd.concat([d for d, _ in done]), pd.DataFrame({a: t for a, (_, t) in zip(days, done)}, index=LEVELS).T
+    nets = {a: n for a, (_, n) in zip(days, done)}
+    return pd.concat([d for d, _ in done]), pd.DataFrame({a: n["tail"] for a, n in nets.items()}, index=LEVELS).T, nets
 
 
 def limits(belief, tail):
     """The network's own VaR and ES, so that it can be tested like any other model."""
     q = tail.loc[belief["refit"]].to_numpy() * belief["sigma"].to_numpy()[:, None]
     at = {v: i for i, v in enumerate(LEVELS)}
-    return pd.DataFrame({"var99": q[:, at[.01]], "var975": q[:, at[.025]],
-                         "es975": q[:, [at[v] for v in (.0225, .0175, .0125, .0075, .0025)]].mean(1)}, index=belief.index)
+    beyond = [at[v] for v in (.0225, .0175, .0125, .0075, .0025)]
+    return pd.DataFrame({"var99": q[:, at[.01]], "var975": q[:, at[.025]], "es975": q[:, beyond].mean(1)}, belief.index)

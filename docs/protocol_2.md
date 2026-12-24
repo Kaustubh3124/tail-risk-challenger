@@ -113,4 +113,17 @@ for the right model and 300 for each wrong one, ten years each). There the right
 
 ## Changes after the test years were scored
 
-None.
+**One data error, found after the first run and fixed.** In October 2021 Venezuela cut six zeros off its currency. My
+data showed that as a one-day gain of 99 million percent, and every model's limits for that currency were nonsense for
+three years afterwards. Overnight price changes by more than a factor of ten are now treated as a change of units and
+left out. Only Venezuela has any (four days). The study was then run a second time, with nothing else changed:
+
+| | First run | After the fix |
+|---|---|---|
+| H1, extra evidence per market-year (nats) | 1.057, p < 0.001 | 1.074, p < 0.001 |
+| H2 | 0.316, p < 0.001 | 0.322, p < 0.001 |
+| H3 | 0.381, p < 0.001 | 0.381, p < 0.001 |
+| H4, lower Fissler-Ziegel loss | 0.015, p = 0.025 | 0.022, p < 0.001 |
+| H5, portfolios on which HS is proved wrong | 8 of 8 | 8 of 8 |
+
+All five hypotheses hold in both runs. The tables in the paper and on the page come from the second one.

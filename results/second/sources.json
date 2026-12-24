@@ -1,0 +1,62 @@
+{
+ "fx.csv": {
+  "url": "https://raw.githubusercontent.com/datasets/exchange-rates/main/data/daily.csv",
+  "sha256": "435a6545d2b982efa8ad08d2aaa8704e4df0971ca06b7605a8867dd1d6b9ac6b"
+ },
+ "brent.csv": {
+  "url": "https://raw.githubusercontent.com/datasets/oil-prices/main/data/brent-daily.csv",
+  "sha256": "de47d44ef64d3dd9aaba07bcb206f803a742fcb68b85b8564e9e5380c4417d78"
+ },
+ "gas.csv": {
+  "url": "https://raw.githubusercontent.com/datasets/natural-gas/main/data/daily.csv",
+  "sha256": "1c2619a596faf44bfe18b2b88305ae5ed7089cd8a466670bc0ccae2418641f0f"
+ },
+ "SP500.rda": {
+  "url": "https://raw.githubusercontent.com/cran/qrmdata/master/data/SP500.rda",
+  "sha256": "fd95dc3d8e5855b40fd47c26afcbed2c2b710c1d7ef3d1dd8ff0217f9c1487ba"
+ },
+ "DJ.rda": {
+  "url": "https://raw.githubusercontent.com/cran/qrmdata/master/data/DJ.rda",
+  "sha256": "5658e1dfce4d8f67670a98b60adb4f9f19390474ad1520b4033f27726ddae0a3"
+ },
+ "NASDAQ.rda": {
+  "url": "https://raw.githubusercontent.com/cran/qrmdata/master/data/NASDAQ.rda",
+  "sha256": "1f737a10c8585cac632b1d74f3420a9129f1e1f991dd8fddfbcf7dfb4a67e45c"
+ },
+ "FTSE.rda": {
+  "url": "https://raw.githubusercontent.com/cran/qrmdata/master/data/FTSE.rda",
+  "sha256": "6a45dede3fbf22f5e4a61006531d96e7c9ef362bdf5e61bd8ef7915aa7b6308e"
+ },
+ "DAX.rda": {
+  "url": "https://raw.githubusercontent.com/cran/qrmdata/master/data/DAX.rda",
+  "sha256": "c124d08543ca7ceae7603dbff44b74ebc6fd55d779da4d2cd1c955aa1439a839"
+ },
+ "CAC.rda": {
+  "url": "https://raw.githubusercontent.com/cran/qrmdata/master/data/CAC.rda",
+  "sha256": "7ea8a47a8f4afa32c9a97496387e0c34e02cb6027caddf3ea99dc6fa8d1adbfb"
+ },
+ "SMI.rda": {
+  "url": "https://raw.githubusercontent.com/cran/qrmdata/master/data/SMI.rda",
+  "sha256": "a6f9ed43072a07e36b24c15b06d028053be57bcdab99952aab358e1f5b868802"
+ },
+ "EURSTOXX.rda": {
+  "url": "https://raw.githubusercontent.com/cran/qrmdata/master/data/EURSTOXX.rda",
+  "sha256": "b9202ff1584e2827da9ddc18531cdec5fd1bea67d67e157289fa4a109e44066c"
+ },
+ "NIKKEI.rda": {
+  "url": "https://raw.githubusercontent.com/cran/qrmdata/master/data/NIKKEI.rda",
+  "sha256": "c799139fe6651179a20bdf97566b905f8d41dff7398c8ae399354aceee73e748"
+ },
+ "HSI.rda": {
+  "url": "https://raw.githubusercontent.com/cran/qrmdata/master/data/HSI.rda",
+  "sha256": "eb9a9fcc47b763048a944df93405d6c7bbdeb2b1b9ece4717aa27bc5db9ccb0d"
+ },
+ "SSEC.rda": {
+  "url": "https://raw.githubusercontent.com/cran/qrmdata/master/data/SSEC.rda",
+  "sha256": "cf098e033c2b62f9e1b8a18809908be169db026c7244b99941c62b7a553fd5ef"
+ },
+ "GOLD.rda": {
+  "url": "https://raw.githubusercontent.com/cran/qrmdata/master/data/GOLD.rda",
+  "sha256": "bdd89781373c1414909681ce58be700f6ff7a26ed8a40001c6c90b49ebe32902"
+ }
+}

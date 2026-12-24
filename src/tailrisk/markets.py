@@ -18,10 +18,11 @@ from . import benchmarks
 from .pipeline import root
 
 GITHUB = "https://raw.githubusercontent.com/"
-FILES = {"fx.csv": "datasets/exchange-rates/main/data/daily.csv", "brent.csv": "datasets/oil-prices/main/data/brent-daily.csv",
-         "gas.csv": "datasets/natural-gas/main/data/daily.csv"}
+FILES = {"fx.csv": "datasets/exchange-rates/main/data/daily.csv",
+         "brent.csv": "datasets/oil-prices/main/data/brent-daily.csv", "gas.csv": "datasets/natural-gas/main/data/daily.csv"}
 INDICES = {"SP500": "S&P 500", "DJ": "Dow Jones", "NASDAQ": "Nasdaq", "FTSE": "FTSE 100", "DAX": "DAX", "CAC": "CAC 40",
-           "SMI": "SMI", "EURSTOXX": "Euro Stoxx 50", "NIKKEI": "Nikkei 225", "HSI": "Hang Seng", "SSEC": "Shanghai", "GOLD": "Gold"}
+           "SMI": "SMI", "EURSTOXX": "Euro Stoxx 50", "NIKKEI": "Nikkei 225", "HSI": "Hang Seng", "SSEC": "Shanghai",
+           "GOLD": "Gold"}
 FILES |= {f"{k}.rda": f"cran/qrmdata/master/data/{k}.rda" for k in INDICES}
 CLASSICAL = ["HS", "EWMA", "GARCH-t", "GJR-FHS"]
 
@@ -63,13 +64,16 @@ def prices():
     return {k: v[~v.index.duplicated() & (v > 0)].sort_index() for k, v in out.items()}
 
 
+def changes(p):
+    """Daily returns. A price that changes by more than a factor of ten overnight has changed its units, not its
+    value (Venezuela cut zeros off its currency in 2018 and 2021), so such days are left out."""
+    r = p.pct_change().dropna()
+    return r[(r > -.9) & (r < 9)]
+
+
 def returns(end=None):
-    out = {}
-    for k, p in prices().items():
-        r = (p if end is None else p[p.index < pd.Timestamp(end)]).pct_change().dropna()
-        if len(r):
-            out[k] = r
-    return out
+    out = {k: changes(p if end is None else p[p.index < pd.Timestamp(end)]) for k, p in prices().items()}
+    return {k: r for k, r in out.items() if len(r)}
 
 
 def eligible(r):
@@ -84,8 +88,8 @@ def _forecast(book, r, b, start):
     gjr = benchmarks.garch(r, window, refit, True, start, 500)
     made = {"HS": benchmarks.historical(r, b["hs_window"]), "EWMA": benchmarks.ewma_normal(r, b["ewma_lambda"]),
             "GARCH-t": benchmarks.garch(r, window, refit, False, start, 500), "GJR-FHS": gjr}
-    day = pd.DataFrame({"next_date": pd.Series(r.index, index=r.index).shift(-1), "loss": -r.shift(-1), "gjr": gjr["sigma"]})
-    day = day[eligible(r)]
+    tomorrow = pd.Series(r.index, index=r.index).shift(-1)
+    day = pd.DataFrame({"next_date": tomorrow, "loss": -r.shift(-1), "gjr": gjr["sigma"]})[eligible(r)]
     f = pd.concat([m[benchmarks.COLS].join(day, how="inner").assign(model=k) for k, m in made.items()])
     return f.dropna().rename_axis("date").reset_index().assign(book=book)
 

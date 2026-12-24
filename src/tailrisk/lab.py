@@ -15,7 +15,8 @@ from scipy import stats
 from . import bets, inspector as ai
 
 YEAR, YEARS, WARM = 250, 10, 800
-FINE = np.array([.45, .4, .3, .2, .1, .05, .035, .025, .0175, .0125, .01, .0075, .005, .0035, .0025, .0015, .001, 5e-4, 2e-4, 1e-4, 1e-5])
+FINE = np.array([.45, .4, .3, .2, .1, .05, .035, .025, .0175, .0125, .01, .0075, .005, .0035, .0025, .0015, .001,
+                 5e-4, 2e-4, 1e-4, 1e-5])
 SUSPECTS = {"right": "The right model", "hs": "Historical simulation", "ewma": "RiskMetrics",
             "low": "Right shape, limits 15% too low", "thin": "Right volatility, normal tail"}
 
@@ -79,7 +80,8 @@ class Regimes:
             up = w[:, None] * self.shock.sf(m / self.crisis) + (1 - w[:, None]) * self.shock.sf(m / self.calm) > want
             lo, hi = np.where(up, m, lo), np.where(up, hi, m)
         v = lo[:, -1]
-        es = (w * self.crisis * self.shock.beyond(v / self.crisis) + (1 - w) * self.calm * self.shock.beyond(v / self.calm)) / .025
+        far = lambda s: s * self.shock.beyond(v / s)
+        es = (w * far(self.crisis) + (1 - w) * far(self.calm)) / .025
         self.fine, self.lim = lo[:, :-2], np.c_[lo[:, -2], v, es]
 
     def simulate(self, rng, n, days):
@@ -156,8 +158,10 @@ def one_market(world, loss, state, scale, tail, names):
         hit = pay[:, 1] > 0
         red = np.flatnonzero(bets.red_zone(hit))
         rows.append({"suspect": k, "days": len(l), "breaks": hit.sum(), "q": q.sum(), "speed": speed.sum(),
-                     "ai_speed": (p * np.log(np.einsum("nkj,nj->nk", x, a))).sum(), "when": np.where(q > .01, bets.kl(q), 0).sum(),
-                     "ideal": first(bets.believer(bets.growth(b, pay))), "AI": first(bets.careful(bets.growth(a, pay), e, new)),
+                     "ai_speed": (p * np.log(np.einsum("nkj,nj->nk", x, a))).sum(),
+                     "when": np.where(q > .01, bets.kl(q), 0).sum(),
+                     "ideal": first(bets.believer(bets.growth(b, pay))),
+                     "AI": first(bets.careful(bets.growth(a, pay), e, new)),
                      "published": first(bets.published(e, new)), "counter": first(bets.record_only(hit / .01)),
                      "red zone": red[0] + 1 if len(red) else np.inf, "kupiec": kupiec_daily(hit)})
     return rows
@@ -188,7 +192,8 @@ def table(runs):
         years = g["days"].sum() / YEAR
         q = g["q"].sum() / g["days"].sum()
         r = {"markets": len(g), "break rate": g["breaks"].sum() / g["days"].sum(), "limit": g["speed"].sum() / years,
-             "ai": g["ai_speed"].sum() / years, "often": float(bets.kl(q)) * YEAR if q > .01 else 0., "when": g["when"].sum() / years}
+             "ai": g["ai_speed"].sum() / years, "often": float(bets.kl(q)) * YEAR if q > .01 else 0.,
+             "when": g["when"].sum() / years}
         for k in ("ideal", "AI", "published", "counter", "red zone", "kupiec"):
             r |= {f"{k} caught": float(np.isfinite(g[k]).mean()), f"{k} median": float(np.median(g[k]) / YEAR)}
         rows[w, s] = r
