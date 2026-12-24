@@ -1,556 +1,1527 @@
-// Every portfolio is ₹100 crore, so ₹1 crore is 1%. A model's limit is its one-day 99% VaR.
-// In each picture losses hang from the zero line, the limit is the surface of the ground, and the
-// part of a loss that goes through the ground is pink.
+// One language for every picture. The sky holds money, on a log scale. Losses hang from the horizon. The dark
+// ground is as far as something may go: a model's limit, or what is impossible. Pink is whatever breaks through.
 {
-const el = id => document.getElementById(id);
-const D = JSON.parse(el("data").textContent);
-const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
-for (const b of Object.values(D.books)) for (const k in b) b[k] = new Float32Array(raw(b[k]));
-for (const k in D.lead) D.lead[k] = Array.from(new Float64Array(raw(D.lead[k])));
+  const el = id => document.getElementById(id);
+  const D = JSON.parse(el("data").textContent);
+  const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+  const f32 = s => Array.from(new Float32Array(raw(s))),
+    u16 = s => new Uint16Array(raw(s)),
+    u8 = s => new Uint8Array(raw(s));
 
-const STD = "GJR-FHS", ML = "GBM+CP", YEAR = 250, SHALLOW = 0.3, DEEP = 8, PASS = 1.645;
-const DAYS = D.dates.length - D.first;
-const ABOUT = {
-  "Nifty 50": "the Nifty 50 index", "Bank Nifty": "the Bank Nifty index",
-  "Large cap": "the 30 most traded shares", "Mid cap": "the shares ranked 101 to 200 by trading",
-  "Financials": "15 financial companies", "Technology": "10 technology companies",
-  "Momentum": "30 of last year’s winners", "Momentum long-short": "last year’s winners bought and losers sold short",
-};
-const EVENTS = {
-  "2020-03-23": "Covid lockdown", "2021-04-12": "second Covid wave", "2022-02-24": "Russia invades Ukraine",
-  "2023-01-27": "Adani sell-off", "2024-03-13": "small-cap rout", "2024-06-04": "election count",
-  "2024-08-05": "global sell-off", "2025-04-07": "US tariffs", "2026-03-23": "Iran conflict",
-};
-const style = getComputedStyle(document.documentElement);
-const C = Object.fromEntries(["sky", "rule", "ground", "ink", "soft", "snow", "mist", "loss", "hit", "ml"]
-  .map(k => [k, style.getPropertyValue("--" + k).trim()]));
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const { PROOF } = Inspector,
+    { clamp } = Models,
+    YEAR = 250,
+    STAKE = 0.1;
+  const style = getComputedStyle(document.documentElement);
+  const C = Object.fromEntries(
+    ["sky", "rule", "ground", "ink", "soft", "snow", "mist", "loss", "hit", "ml"].map(k => [
+      k,
+      style.getPropertyValue("--" + k).trim(),
+    ]),
+  );
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const at = date => D.dates.indexOf(date);
-const nice = i => new Date(D.dates[i] + "T00:00").toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"});
-const named = i => nice(i) + (EVENTS[D.dates[i]] ? ` (${EVENTS[D.dates[i]]})` : "");
-const cr = v => "₹" + v.toFixed(1) + " crore";
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const ease = p => 1 - (1 - p) ** 3;
-const gutter = w => Math.max(18, w * .05);
-const font = (px, weight = 500) => `${weight} ${px}px Archivo, sans-serif`;
-
-function fit(cv) {
-  const r = Math.min(devicePixelRatio || 1, 2.5), w = cv.clientWidth, h = cv.clientHeight;
-  const W = Math.round(w * r), H = Math.round(h * r);
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  const c = cv.getContext("2d");
-  c.setTransform(r, 0, 0, r, 0, 0);
-  c.clearRect(0, 0, w, h);
-  return [c, w, h];
-}
-
-function animate(ms, step) {
-  if (still) return step(1);
-  const t0 = performance.now(), go = t => { const p = clamp((t - t0) / ms, 0, 1); step(p); if (p < 1) requestAnimationFrame(go); };
-  requestAnimationFrame(go);
-}
-
-/* ---- losses, limit and what broke through, for days a to b ---- */
-function terrain(c, w, h, {a, b, x, step, top, unit, loss, limit, tail, grow = () => 1, every, labels = h, other}) {
-  const y = v => top + v * unit;
-  const bar = step > 6 ? Math.min(24, step * .7) : Math.max(1.2, step * .72);
-  const rod = (i, len, wide = bar) => {
-    const r = Math.min(4, wide / 2);
-    c.beginPath(); c.roundRect(x(i) + (step - wide) / 2, top, wide, len, [0, 0, r, r]); c.fill();
+  const day0 = Date.UTC(1990, 0, 1);
+  const nice = (d, o = { day: "numeric", month: "long", year: "numeric" }) =>
+    new Date(day0 + d * 864e5).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
+  const rs = m => {
+    const v = Math.exp(m);
+    return v < 0.01 ? "under 1 paisa" : "₹" + (v < 100 ? v.toFixed(2) : v.toFixed(0));
   };
+  const pct = v => (v * 100).toFixed(1) + "%";
+  const cr = v => "₹" + (v * 100).toFixed(2) + " crore";
+  const many = (n, one, more = one + "s") => `${n} ${n === 1 ? one : more}`;
+  const ease = p => 1 - (1 - p) ** 3;
+  const gutter = w => Math.max(18, w * 0.05);
+  const font = (px, weight = 500) => `${weight} ${px}px Archivo, sans-serif`;
 
-  const ground = new Path2D();
-  ground.moveTo(-4, h + 4);
-  ground.lineTo(-4, y(limit(a)));
-  for (let i = a; i <= b; i++) { ground.lineTo(x(i), y(limit(i))); ground.lineTo(x(i) + step, y(limit(i))); }
-  const end = y(tail ?? limit(b));
-  ground.lineTo(x(b) + step, end); ground.lineTo(w + 4, end); ground.lineTo(w + 4, h + 4);
-  ground.closePath();
-
-  const marks = [];
-  if (every) for (let v = every; y(v) < h - 14; v += every) marks.push(v);
-  c.fillStyle = C.rule;
-  for (const v of marks) c.fillRect(0, Math.round(y(v)), w, 1);
-  for (let i = a; i <= b; i++) {
-    const l = loss(i);
-    if (l > 0) { if (l <= limit(i)) { c.fillStyle = C.loss; rod(i, l * unit * grow(i)); } }
-    else { c.fillStyle = C.rule; c.fillRect(x(i) + (step - bar) / 2, top - 4, bar, 4); }
-  }
-  c.fillStyle = C.ground;
-  c.fill(ground);
-  c.save(); c.clip(ground); c.fillStyle = "rgba(169,203,216,.13)";
-  for (const v of marks) c.fillRect(0, Math.round(y(v)), w, 1);
-  c.restore();
-  c.fillStyle = C.hit;
-  for (let i = a; i <= b; i++) if (loss(i) > limit(i)) rod(i, loss(i) * unit * grow(i), Math.max(bar, 2.6));
-  c.fillStyle = C.ink;
-  c.fillRect(0, top - 1, w, 1.5);
-
-  if (other) {
-    c.beginPath();
-    for (let i = a; i <= b; i++) { c.lineTo(x(i), y(other(i))); c.lineTo(x(i) + step, y(other(i))); }
-    c.lineJoin = "round";
-    c.strokeStyle = C.sky; c.lineWidth = 5; c.globalAlpha = .55; c.stroke();
-    c.strokeStyle = C.ml; c.lineWidth = 3; c.globalAlpha = 1; c.stroke();
-  }
-  c.font = font(12.5); c.textBaseline = "bottom"; c.textAlign = "left";
-  const side = gutter(w);
-  const i0 = clamp(a + Math.floor((side - 4 - x(a)) / step), a, b), i1 = clamp(a + Math.ceil((side + 40 - x(a)) / step), a, b);
-  const edges = [];                                      // what a label must not sit on
-  for (let i = i0; i <= i1; i++) edges.push(y(limit(i)), ...(other ? [y(other(i))] : []));
-  const lo = Math.min(...edges) - 2, hi = Math.max(...edges) + 2;
-  for (const v of marks) if (y(v) < labels && (y(v) < lo || y(v) - 17 > hi)) {
-    c.fillStyle = y(v) < lo ? C.soft : C.mist;
-    c.fillText("₹" + v + " cr", side, y(v) - 2);
-  }
-  return y;
-}
-
-/* ---- opening picture: the Covid crash ---- */
-const hero = el("hero"), tape = el("tape"), edge = el("edge"), pop = el("pop");
-let mode = "idle", shown = 0;
-
-function idle() {
-  const [c, w, h] = fit(tape), small = w < 820, b = D.books["Large cap"], k = at("2020-03-23");
-  const top = el("pitch").offsetTop + el("pitch").offsetHeight + (small ? 24 : 40), unit = (h - top) / 19.6;
-  const px = w * (small ? .66 : .7), step = Math.max(8, px / k), x = i => px + (i - k - .5) * step;
-  const a = Math.max(0, Math.floor(k - px / step - 1)), z = Math.ceil(k + (w - px) / step + 1);
-  const y = terrain(c, w, h, {a, b: Math.max(a, Math.round(a + (z - a) * shown)), x, step, top, unit, every: 5, labels: small ? 0 : h - 140,
-    loss: i => b.loss[i], limit: i => b[STD][i]});
-  const s = el("spike"), l = el("legend");
-  s.style.cssText = `right:${w - px + step / 2 + 12}px;top:${y(12.5)}px;opacity:${shown > .75 ? 1 : 0}`;
-  l.style.cssText = small ? `bottom:auto;top:${y(5.6)}px` : "";
-}
-
-/* ---- the game ---- */
-let G = null, frame = 0, before = 0;
-const FIRST = ["Momentum", at("2023-09-05")];
-
-function begin(book, first) {
-  const b = D.books[book];
-  G = {book, first, b, mine: [], clock: 0, wait: 1.3, speed: 5.6, limit: clamp(b[STD][first - 1], 1, 5), cost: [0, 0, 0], hits: [0, 0, 0], pop: 0, paused: false, key: 0, born: performance.now()};
-  mode = "play";
-  el("result").hidden = true; hero.hidden = false;
-  for (const id of ["pitch", "legend", "spike"]) el(id).hidden = true;
-  hero.querySelector("nav").hidden = true;
-  el("hud").hidden = edge.hidden = false;
-  el("hint").textContent = "Your limit for tomorrow. Drag it" + (matchMedia("(pointer: coarse)").matches ? " up or down" : ", or hold ↑ or ↓");
-  hero.classList.add("play");
-  el("pause").textContent = "Pause"; el("fast").setAttribute("aria-pressed", "false");
-  for (const [k, v] of Object.entries({role: "slider", tabindex: 0, "aria-label": "Your limit for tomorrow, in crore", "aria-valuemin": SHALLOW, "aria-valuemax": DEEP})) tape.setAttribute(k, v);
-  hero.scrollIntoView({behavior: "instant", block: "start"});
-  tape.focus({preventScroll: true});
-  scores();
-  before = performance.now();
-  cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(tick);
-}
-
-function setLimit(v) {
-  G.limit = clamp(v, SHALLOW, DEEP);
-  G.moved = true;
-}
-
-function settle(quiet) {
-  const k = G.mine.length, i = G.first + k, l = G.b.loss[i];
-  G.mine.push(G.limit);
-  [G.limit, G.b[STD][i], G.b[ML][i]].forEach((v, j) => { G.cost[j] += Score.points(l, v); G.hits[j] += l > v; });
-  if (quiet) return;
-  if (l > G.limit) {
-    pop.textContent = `${cr(l)} lost`;
-    pop.classList.remove("on"); hero.classList.remove("hit"); G.pop = pop.offsetWidth;   // reading it restarts the animation
-    pop.classList.add("on"); hero.classList.add("hit");
-    el("say").textContent = `Day ${k + 1}: lost ${cr(l)}, limit ${cr(G.limit)}. Broke through.`;
-  }
-  scores();
-}
-
-function scores() {
-  el("dayno").textContent = Math.min(G.mine.length + 1, YEAR);
-  const low = Math.min(...G.cost.map(v => +v.toFixed(1)));
-  G.cost.forEach((v, j) => {
-    el("p" + j).textContent = v.toFixed(1);
-    el("h" + j).style.setProperty("--n", G.hits[j]);
-    el("p" + j).parentElement.classList.toggle("lead", G.mine.length > 0 && +v.toFixed(1) === low);
-  });
-}
-
-function geometry() {
-  const w = tape.clientWidth, h = tape.clientHeight, small = w < 820, hud = el("hud");
-  const top = hud.offsetTop + hud.offsetHeight + (small ? 16 : 28);
-  return {small, top, unit: (h - top - 10) / DEEP, now: w * (small ? .56 : .74), step: small ? 9 : 14};
-}
-
-function drawGame() {
-  const [c, w, h] = fit(tape), {small, top, unit, now, step} = geometry();
-  const rise = still ? 1 : ease(clamp((performance.now() - G.born) / 800, 0, 1)), sink = (1 - rise) * DEEP * 1.1;
-  const x = k => now + (k - G.clock) * step, a = Math.floor(G.clock - now / step) - 1, b = G.mine.length - 1;
-  const past = k => (k < 0 ? G.b[STD][G.first + k] : G.mine[k]) + sink;
-  const y = terrain(c, w, h, {a, b, x, step, top, unit, every: 2, tail: G.limit + sink, loss: k => G.b.loss[G.first + k], limit: past,
-    grow: k => k === b && b >= 0 && !still ? clamp((G.clock - k - 1) / G.speed / .11, .12, 1) : rise});
-  edge.style.transform = `translate(${now}px,${y(G.limit + sink)}px)`;
-  edge.classList.toggle("up", h - y(G.limit) < (small ? 120 : 112));
-  el("mine").textContent = cr(G.limit);
-  pop.style.transform = `translate(${Math.min(now + (small ? 8 : 34), w - G.pop - 12)}px,${top + 10}px)`;
-  tape.setAttribute("aria-valuenow", G.limit.toFixed(1));
-  tape.setAttribute("aria-valuetext", cr(G.limit));
-}
-
-function tick(t) {
-  if (mode !== "play") return;
-  const dt = Math.min(.05, (t - before) / 1000);
-  before = t;
-  if (G.key) setLimit(G.limit + G.key * 3.4 * dt);
-  if (!G.paused) {
-    if (G.wait > 0) G.wait -= dt;
-    else if (G.mine.length < YEAR || G.clock < YEAR) G.clock += dt * G.speed;
-    while (G.mine.length < Math.min(YEAR, Math.floor(G.clock))) settle();
-    if (G.clock > 20 && G.moved) el("hint").textContent = `costs you ${(G.limit / 100).toFixed(3)} points a day`;
-  }
-  drawGame();
-  if (G.mine.length === YEAR && G.clock >= YEAR + .6) return finish();
-  if (G.mine.length === YEAR) G.clock += dt;
-  frame = requestAnimationFrame(tick);
-}
-
-function pause(on) {
-  if (mode !== "play") return;
-  G.paused = on;
-  el("pause").textContent = on ? "Carry on" : "Pause";
-}
-
-el("start").onclick = () => begin(...FIRST);
-el("again").onclick = () => {
-  const names = Object.keys(D.books);
-  let book;
-  do book = names[Math.floor(Math.random() * names.length)]; while (book === G.book);
-  begin(book, D.first + Math.floor(Math.random() * (DAYS - YEAR)));
-};
-el("pause").onclick = () => { pause(!G.paused); tape.focus({preventScroll: true}); };
-el("fast").onclick = e => {
-  const on = G.speed < 8;
-  G.speed = on ? 12 : 5.6;
-  e.currentTarget.setAttribute("aria-pressed", on);
-  tape.focus({preventScroll: true});
-};
-el("skip").onclick = () => { while (G.mine.length < YEAR) settle(true); finish(); };
-
-tape.addEventListener("pointerdown", e => {
-  if (mode !== "play") return;
-  tape.setPointerCapture(e.pointerId);
-  const y0 = e.clientY, v0 = G.limit, {unit} = geometry();
-  const move = m => setLimit(v0 + (m.clientY - y0) / unit);
-  const up = () => { tape.removeEventListener("pointermove", move); };
-  tape.addEventListener("pointermove", move);
-  tape.addEventListener("pointerup", up, {once: true});
-  tape.addEventListener("pointercancel", up, {once: true});
-});
-tape.addEventListener("keydown", e => {
-  if (mode !== "play") return;
-  if (e.key === "ArrowUp" || e.key === "ArrowDown") { G.key = e.key === "ArrowUp" ? -1 : 1; e.preventDefault(); }
-  if (e.key === " ") { pause(!G.paused); e.preventDefault(); }
-});
-tape.addEventListener("keyup", () => { if (G) G.key = 0; });
-tape.addEventListener("blur", () => { if (G) G.key = 0; });
-document.addEventListener("visibilitychange", () => { if (document.hidden) pause(true); });
-const heroSeen = new IntersectionObserver(([e]) => { if (e.intersectionRatio < .3) pause(true); }, {threshold: .3});
-heroSeen.observe(hero);
-
-/* ---- result ---- */
-function finish() {
-  mode = "done";
-  cancelAnimationFrame(frame);
-  hero.classList.remove("play", "hit");
-  hero.hidden = true;
-  el("result").hidden = false;
-  const pts = G.cost.map(v => +v.toFixed(1)), low = Math.min(...pts), beat = [1, 2].filter(j => pts[0] < pts[j]);
-  const who = ["You", "the standard model", "the ML model"];
-  el("won").textContent = beat.length === 2 ? "You beat both models."
-    : beat.length === 0 ? "Both models beat you."
-    : `You beat ${who[beat[0]]}, but not ${who[3 - beat[0]]}.`;
-  el("ran").textContent = `You ran the ${G.book} portfolio: ${ABOUT[G.book]}. The year was ${nice(G.first)} to ${nice(G.first + YEAR - 1)}.`;
-  const limits = [k => G.mine[k], k => G.b[STD][G.first + k], k => G.b[ML][G.first + k]];
-  limits.forEach((f, j) => {
-    let sum = 0;
-    for (let k = 0; k < YEAR; k++) sum += f(k);
-    el("r" + j).textContent = pts[j].toFixed(1);
-    el("r" + j).closest("figure").classList.toggle("win", pts[j] === low);
-    el("n" + j).textContent = `${G.hits[j]} broke through (Basel ${Score.zone(G.hits[j])} zone). Average limit ${cr(sum / YEAR)}.`;
-    el("c" + j).setAttribute("aria-label", `${pts[j].toFixed(1)} points. ${el("n" + j).textContent}`);
-  });
-  let worst = 0;
-  for (let k = 0; k < YEAR; k++) if (G.b.loss[G.first + k] > G.b.loss[G.first + worst]) worst = k;
-  G.worst = worst;
-  const l = G.b.loss[G.first + worst], v = limits.map(f => f(worst));
-  el("worst").innerHTML = "";
-  const lead = document.createElement("b");
-  lead.textContent = `The worst day was ${named(G.first + worst)}. `;
-  el("worst").append(lead, `The portfolio lost ${cr(l)}. Your limit was ${cr(v[0])}, the standard model’s ${cr(v[1])} and the ML model’s ${cr(v[2])}.`
-    + (v.every(z => l > z) ? " Nobody saw it coming." : v[0] >= l ? " You were ready for it." : ""));
-  panels();
-  el("result").scrollIntoView({behavior: "instant", block: "start"});
-  el("result").focus({preventScroll: true});
-}
-
-function panels() {
-  if (el("result").hidden) return;
-  const loss = k => G.b.loss[G.first + k], top = 14;
-  [k => G.mine[k], k => G.b[STD][G.first + k], k => G.b[ML][G.first + k]].forEach((limit, j) => {
-    const [c, w, h] = fit(el("c" + j)), step = w / YEAR, x = k => k * step;
-    const y = terrain(c, w, h, {a: 0, b: YEAR - 1, x, step, top, unit: (h - top) / Math.max(DEEP, loss(G.worst) * 1.12), loss, limit});
-    const over = loss(G.worst) - limit(G.worst);
-    if (over <= 0) return;
-    const left = x(G.worst) > w / 2;
-    const text = cr(over) + " through";
-    c.font = font(15, 650); c.textBaseline = "middle"; c.textAlign = "left";
-    const wide = c.measureText(text).width + 16, tx = x(G.worst) + (left ? -wide : 2), ty = Math.min(h - 15, y(loss(G.worst)) - 13);
-    c.fillStyle = C.hit; c.fillRect(tx, ty - 13, wide, 26);
-    c.fillStyle = C.ink; c.fillText(text, tx + 8, ty + 1);
-  });
-}
-
-/* ---- every dot is a day ---- */
-const MODELS = [
-  ["HS", "Historical simulation", "Copies the worst days of the past year, so it notices trouble late. {{tests_hs}}"],
-  ["EWMA", "RiskMetrics", "Reacts fast, but assumes mild bell-curve losses. It breaks more than twice as often as it should. {{tests_ewma}}"],
-  ["GARCH-t", "GARCH-t", "Follows volatility well but still underrates the very worst losses. {{tests_garch}}"],
-  [STD, "Standard model", "GJR-GARCH with filtered historical simulation. Almost exactly on target. {{tests_std}}"],
-  [ML, "ML model", "Starts from the standard model’s forecast and adjusts it to market conditions. {{tests_ml}} Can you see the difference?"],
-];
-const names = Object.keys(D.books), dots = el("dots"), HIGH = -1.55, LOW = 4.75;
-const ratio = Object.fromEntries(MODELS.map(([m]) => [m, Float32Array.from({length: DAYS * 8}, (_, n) => {
-  const b = D.books[names[n % 8]], i = D.first + Math.floor(n / 8);
-  return b.loss[i] / b[m][i];
-})]));
-let model = STD, now = ratio[STD].slice();
-
-function drawDots() {
-  const [c, w, h] = fit(dots), foot = 30, y = v => (v - HIGH) / (LOW - HIGH) * (h - foot), x = n => (Math.floor(n / 8) + .5) / DAYS * w;
-  c.fillStyle = C.ground;
-  c.fillRect(0, y(1), w, h);
-  const r = w < 600 ? 1.7 : 2.4;
-  c.fillStyle = C.loss; c.globalAlpha = .62;
-  for (let n = 0; n < now.length; n++) if (now[n] <= 1) c.fillRect(x(n) - r / 2, y(now[n]) - r / 2, r, r);
-  c.globalAlpha = 1;
-  c.fillStyle = C.ink; c.fillRect(0, y(0), w, 1);
-  c.fillStyle = "rgba(169,203,216,.13)";
-  for (const v of [2, 3, 4]) c.fillRect(0, y(v), w, 1);
-  const big = w < 600 ? 3.4 : 5;
-  c.strokeStyle = C.ground; c.lineWidth = 2; c.fillStyle = C.hit;
-  for (let n = 0; n < now.length; n++) if (now[n] > 1) { c.beginPath(); c.arc(x(n), y(now[n]), big, 0, 7); c.stroke(); c.fill(); }
-  c.font = font(12.5); c.textBaseline = "bottom"; c.textAlign = "right";
-  const side = w - gutter(w);
-  const tag = (s, v, ink, paper) => {
-    const wide = c.measureText(s).width;
-    c.fillStyle = paper; c.fillRect(side - wide - 6, y(v) - 21, wide + 12, 19);
-    c.fillStyle = ink; c.fillText(s, side, y(v) - 5);
-  };
-  tag("no gain or loss", 0, C.ink, C.snow);
-  tag("the limit", 1, C.ink, C.snow);
-  tag("2 times the limit", 2, C.mist, C.ground); tag("3 times", 3, C.mist, C.ground); tag("4 times", 4, C.mist, C.ground);
-  const vote = at("2024-06-04") - D.first, vx = (vote + .5) / DAYS * w;
-  c.textAlign = "left"; c.fillStyle = C.snow; c.font = font(14, 650);
-  c.fillText("4 June 2024", vx + 14, y(3.3)); c.font = font(13); c.fillStyle = C.mist; c.fillText("Election count", vx + 14, y(3.3) + 18);
-  c.font = font(12.5);
-  for (let yr = 2022; yr <= 2026; yr++) {
-    const i = D.dates.findIndex(d => d >= yr + "-01-01") - D.first;
-    c.fillText(yr, Math.max(gutter(w), i / DAYS * w + 4), h - 8);
-  }
-  dots.near = (px, py) => {
-    let best = -1, dist = 26 ** 2;
-    for (let n = 0; n < now.length; n++) {
-      const d = (x(n) - px) ** 2 + (y(now[n]) - py) ** 2 + (now[n] > 1 ? 0 : 500);
-      if (d < dist) { dist = d; best = n; }
+  function fit(cv) {
+    const r = Math.min(devicePixelRatio || 1, 2.5),
+      w = cv.clientWidth,
+      h = cv.clientHeight;
+    const W = Math.round(w * r),
+      H = Math.round(h * r);
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W;
+      cv.height = H;
     }
-    return best;
-  };
-  dots.where = n => [x(n), y(now[n])];
-}
-
-function choose(m) {
-  model = m;
-  const from = now.slice(), to = ratio[m], [, , say] = MODELS.find(z => z[0] === m);
-  el("broke").textContent = to.reduce((s, v) => s + (v > 1), 0);
-  el("about").textContent = say;
-  for (const b of el("models").children) b.setAttribute("aria-pressed", b.dataset.m === m);
-  animate(750, p => {
-    if (model !== m) return;
-    const q = ease(p);
-    for (let n = 0; n < now.length; n++) now[n] = from[n] + (to[n] - from[n]) * q;
-    drawDots();
-  });
-}
-for (const [m, name] of MODELS) {
-  const b = document.createElement("button");
-  b.textContent = name; b.dataset.m = m; b.onclick = () => choose(m);
-  el("models").append(b);
-}
-
-function tipAt(tip, x, y, head, lines) {
-  const box = tip.parentElement, b = document.createElement("b");
-  b.textContent = head;
-  tip.replaceChildren(b, "\n" + lines.join("\n"));
-  tip.hidden = false;
-  const w = tip.offsetWidth, h = tip.offsetHeight;
-  const left = x + 16 + w > box.clientWidth - 6 ? x - w - 16 : x + 16;
-  tip.style.transform = `translate(${clamp(left, 6, box.clientWidth - w - 6)}px,${clamp(y - h - 12, 6, box.clientHeight - h - 6)}px)`;
-}
-const result = l => (l > 0 ? "Lost " : "Gained ") + cr(Math.abs(l));
-
-dots.addEventListener("pointermove", e => {
-  const n = dots.near(e.offsetX, e.offsetY);
-  if (n < 0) return void (el("dottip").hidden = true);
-  const b = names[n % 8], i = D.first + Math.floor(n / 8);
-  tipAt(el("dottip"), ...dots.where(n), named(i), [`${b} portfolio`, `${result(D.books[b].loss[i])}. Limit ${cr(D.books[b][model][i])}`]);
-});
-dots.addEventListener("pointerleave", () => { el("dottip").hidden = true; });
-
-/* ---- would you sign it off? ---- */
-const REPLY = {
-  yes: "You approved it, and by my own rules you are right. But a pass is not proof. Scroll on: it takes surprisingly little to undo this one.",
-  no: "You kept the standard model, although the challenger passed everything. So did I. Scroll on for the reasons.",
-};
-for (const id of ["yes", "no"]) el(id).onclick = () => {
-  el("yes").setAttribute("aria-pressed", id === "yes");
-  el("no").setAttribute("aria-pressed", id === "no");
-  el("reply").textContent = REPLY[id];
-};
-
-/* ---- break it ---- */
-const Q = {drop: false, late: false, real: false, k: +el("kout").textContent};
-const hill = el("hill"), from2024 = D.dates.findIndex(d => d >= "2024-01-01") - D.first;
-let curve = new Array(DAYS).fill(0), gone = [], floor = -12;
-
-function question() {
-  const g = D.lead[Q.real ? "real" : "fair"], start = Q.late ? from2024 : 0;
-  const part = g.slice(start), out = new Set(Q.drop ? Score.best(part, Q.k).map(i => i + start) : []);
-  const t = Score.dm(part.filter((_, i) => !out.has(i + start)));
-  let sum = 0;
-  const line = g.map((v, i) => (sum += i < start || out.has(i) ? 0 : v));
-  return {t, line, out: [...out], g, start};
-}
-
-// The surface of the ground is the lead. Below the zero line the ML model is behind.
-function drawHill() {
-  const [c, w, h] = fit(hill), hi = 50, foot = 26, y = v => (hi - v) / (hi - floor) * (h - foot), x = i => (i + .5) / DAYS * w, side = gutter(w);
-  const marks = [40, 30, 20, 10, 0, -10, -20, -30, -40].filter(v => v > floor + 3);
-  const ground = new Path2D();
-  ground.moveTo(-4, h + 4);
-  ground.lineTo(-4, y(curve[0]));
-  curve.forEach((v, i) => ground.lineTo(x(i), y(v)));
-  ground.lineTo(w + 4, y(curve[DAYS - 1])); ground.lineTo(w + 4, h + 4);
-  ground.closePath();
-  c.fillStyle = C.rule;
-  for (const v of marks) c.fillRect(0, Math.round(y(v)), w, 1);
-  c.fillStyle = C.ground;
-  c.fill(ground);
-  c.save(); c.clip(ground); c.fillStyle = "rgba(169,203,216,.2)";
-  for (const v of marks) c.fillRect(0, Math.round(y(v)), w, 1);
-  c.restore();
-  c.fillStyle = C.hit;
-  for (const i of gone) c.fillRect(x(i) - 1.5, y(curve[i]) - 26, 3, 26 + Math.max(14, y(0) - y(curve[i])));
-  c.font = font(12.5); c.textBaseline = "bottom"; c.textAlign = "left";
-  const near = curve.slice(Math.floor(DAYS * (side - 4) / w), Math.ceil(DAYS * (side + 34) / w)).map(y);
-  const lo = Math.min(...near) - 2, low = Math.max(...near) + 2;
-  for (const v of marks) if (y(v) < lo || y(v) - 17 > low) {
-    c.fillStyle = y(v) < lo ? C.soft : C.mist;
-    c.fillText(v > 0 ? "+" + v : v < 0 ? "\u2212" + -v : "level", side, y(v) - 2);
+    const c = cv.getContext("2d");
+    c.setTransform(r, 0, 0, r, 0, 0);
+    c.clearRect(0, 0, w, h);
+    return [c, w, h];
   }
-  c.fillStyle = C.soft; c.textBaseline = "top"; c.fillText("Lead of the ML model, in forecast-score points", side, 6);
-  c.fillStyle = C.mist; c.textBaseline = "bottom";
-  for (let yr = 2022; yr <= 2026; yr++) c.fillText(yr, Math.max(side, (D.dates.findIndex(d => d >= yr + "-01-01") - D.first) / DAYS * w + 4), h - 6);
-}
 
-function ask(quick) {
-  const a = question(), from = curve.slice(), floor0 = floor, floor1 = Math.min(-12, Math.min(...a.line) - 8);
-  gone = a.out;
-  const t = Math.max(0, a.t);
-  el("tval").textContent = (a.t < 0 ? "\u2212" : "") + Math.abs(a.t).toFixed(2);
-  el("tsay").textContent = a.t > PASS ? "Better than luck" : a.t > 0 ? "Could easily be luck" : "Not even ahead";
-  el("tbar").style.width = clamp(t / 3 * 100, 0, 100) + "%";
-  document.querySelector(".meter").classList.toggle("fail", a.t <= PASS);
-  for (const id of ["drop", "late", "real"]) el(id).setAttribute("aria-pressed", Q[id]);
-  el("kout").textContent = Q.k;
-  const run = ++ask.n;
-  animate(quick ? 0 : 650, p => {
-    if (run !== ask.n) return;
-    const q = ease(p);
-    curve = a.line.map((v, i) => from[i] + (v - from[i]) * q);
-    floor = floor0 + (floor1 - floor0) * q;
-    drawHill();
+  function animate(ms, step) {
+    if (still) return step(1);
+    const t0 = performance.now(),
+      go = t => {
+        const p = clamp((t - t0) / ms, 0, 1);
+        step(p);
+        if (p < 1) requestAnimationFrame(go);
+      };
+    requestAnimationFrame(go);
+  }
+
+  function tipAt(tip, x, y, head, lines) {
+    const box = tip.parentElement,
+      b = document.createElement("b");
+    b.textContent = head;
+    tip.replaceChildren(b, "\n" + lines.join("\n"));
+    tip.hidden = false;
+    const w = tip.offsetWidth,
+      h = tip.offsetHeight;
+    const left = x + 16 + w > box.clientWidth - 6 ? x - w - 16 : x + 16;
+    tip.style.transform = `translate(${clamp(left, 6, box.clientWidth - w - 6)}px,${clamp(y - h - 12, 6, box.clientHeight - h - 6)}px)`;
+  }
+
+  function pills(id, items, choose) {
+    // a row of buttons, one of which is on
+    const set = key => {
+      for (const b of el(id).children) b.setAttribute("aria-pressed", b.dataset.k === String(key));
+    };
+    for (const [key, name] of items) {
+      const b = document.createElement("button");
+      b.textContent = name;
+      b.dataset.k = key;
+      b.onclick = () => {
+        set(key);
+        choose(key);
+      };
+      el(id).append(b);
+    }
+    return set;
+  }
+
+  /* ---- the two halves of the picture ---- */
+  function terrain(c, w, h, { a, b, x, step, top, unit, loss, limit, tail, grow = () => 1 }) {
+    const y = v => top + v * unit,
+      bar = step > 6 ? Math.min(24, step * 0.7) : Math.max(1.1, step * 0.72);
+    const rod = (i, len, wide = bar) => {
+      const r = Math.min(4, wide / 2);
+      c.beginPath();
+      c.roundRect(x(i) + (step - wide) / 2, top, wide, Math.max(0, len), [0, 0, r, r]);
+      c.fill();
+    };
+    const ground = new Path2D();
+    ground.moveTo(-4, h + 4);
+    ground.lineTo(-4, y(limit(a)));
+    for (let i = a; i <= b; i++) {
+      ground.lineTo(x(i), y(limit(i)));
+      ground.lineTo(x(i) + step, y(limit(i)));
+    }
+    const end = y(tail ?? limit(b));
+    ground.lineTo(x(b) + step, end);
+    ground.lineTo(w + 4, end);
+    ground.lineTo(w + 4, h + 4);
+    ground.closePath();
+    for (let i = a; i <= b; i++) {
+      const l = loss(i);
+      if (l > 0) {
+        if (l <= limit(i)) {
+          c.fillStyle = C.loss;
+          rod(i, l * unit * grow(i));
+        }
+      } else {
+        c.fillStyle = C.rule;
+        c.fillRect(x(i) + (step - bar) / 2, top - 3, bar, 3);
+      }
+    }
+    c.fillStyle = C.ground;
+    c.fill(ground);
+    c.fillStyle = C.hit;
+    for (let i = a; i <= b; i++) if (loss(i) > limit(i)) rod(i, loss(i) * unit * grow(i), Math.max(bar, 2.4));
+    c.fillStyle = C.ink;
+    c.fillRect(0, top - 1, w, 1.5);
+    return y;
+  }
+
+  // goal: height of ₹20. foot: height of the smallest amount shown.
+  const sky =
+    (goal, foot, low = Math.log(0.05)) =>
+    m =>
+      foot - ((clamp(m, low, PROOF + 0.4) - low) / (PROOF - low)) * (foot - goal);
+
+  function heights(c, w, Y, marks, paper) {
+    const side = gutter(w);
+    c.font = font(12.5, 600);
+    c.textAlign = "left";
+    c.textBaseline = "bottom";
+    for (const v of marks) {
+      const y = Math.round(Y(Math.log(v))),
+        goal = v === 20,
+        text = goal ? "₹20 is proof" : "₹" + v;
+      c.fillStyle = goal ? C.ink : C.rule;
+      c.fillRect(0, y - (goal ? 1 : 0), w, goal ? 2 : 1);
+      if (paper) {
+        c.fillStyle = paper;
+        c.fillRect(side - 5, y - 21, c.measureText(text).width + 10, 19);
+      }
+      c.fillStyle = goal ? C.ink : C.soft;
+      c.fillText(text, side, y - 4);
+    }
+  }
+
+  function money(c, points, color, width) {
+    if (points.length < 2) return;
+    c.beginPath();
+    for (const [x, y] of points) c.lineTo(x, y);
+    c.lineJoin = c.lineCap = "round";
+    c.strokeStyle = C.sky;
+    c.lineWidth = width + 3;
+    c.globalAlpha = 0.7;
+    c.stroke();
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.globalAlpha = 1;
+    c.stroke();
+  }
+
+  function dot(c, x, y, color, r = 6) {
+    c.beginPath();
+    c.arc(x, y, r, 0, 7);
+    c.fillStyle = color;
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = C.sky;
+    c.stroke();
+  }
+
+  /* ---- pieces of history ---- */
+  // first: position of the first day one can bet on. Everything called k below counts betting days from 0.
+  function ready(s) {
+    const when = p => {
+      const k = p ? p.findIndex(v => v >= PROOF) : -1;
+      return k < 0 ? null : k;
+    };
+    s.hit = s.loss.slice(s.first).map((l, k) => l > s.var99[s.first + k]);
+    const red = Inspector.redZone(s.hit)[0] ?? null;
+    s.n = Math.min(YEAR, s.hit.length, red === null ? YEAR : red + 6);
+    s.flags = { ai: when(s.ai), published: when(s.published), red };
+    for (const k in s.flags) if (s.flags[k] !== null && s.flags[k] >= s.n) s.flags[k] = null;
+    s.day = (k, month = "long") =>
+      s.days ? nice(s.days[s.first + k], { day: "numeric", month, year: "numeric" }) : `day ${k + 1}`;
+    return s;
+  }
+  const S = D.stories.map(t =>
+    ready({
+      ...t,
+      days: u16(t.days),
+      loss: f32(t.loss),
+      var99: f32(t.var99),
+      ai: f32(t.ai),
+      published: f32(t.published),
+    }),
+  );
+  const NETS = Object.keys(D.nets).sort(),
+    LATEST = D.nets[NETS[NETS.length - 1]];
+
+  function simulated(seed) {
+    // a market whose model is right by construction
+    const warm = 800,
+      keep = 60,
+      m = Models.rightModel(seed, warm + YEAR, D.right),
+      limits = m.limits.slice(warm);
+    const belief = Inspector.believe(m.returns, [LATEST], () => 0);
+    return ready({
+      right: true,
+      name: "A simulated market",
+      first: keep,
+      loss: m.returns.slice(warm - keep).map(v => -v),
+      var99: m.limits.slice(warm - keep).map(v => v.var99),
+      ai: Inspector.inspect(m.returns, limits, warm, belief).money,
+    });
+  }
+
+  /* ---- opening picture ---- */
+  const hero = el("hero"),
+    tape = el("tape"),
+    pop = el("pop");
+  let mode = "idle",
+    shown = 0;
+
+  function idle() {
+    const s = S[1],
+      [c, w, h] = fit(tape),
+      small = w < 820,
+      k0 = s.flags.ai,
+      n = s.loss.length;
+    const goal = el("pitch").offsetTop + el("pitch").offsetHeight + (small ? 58 : 66),
+      zero = Math.round(goal + (h - goal) * (small ? 0.26 : 0.33));
+    const px = w * (small ? 0.5 : 0.6),
+      step = small ? 8 : Math.max(13, w / 100),
+      x = i => px + (i - s.first - k0 - 1) * step;
+    const a = Math.max(0, Math.floor(s.first + k0 - px / step)),
+      z = Math.min(n - 1, Math.ceil(s.first + k0 + (w - px) / step) + 1);
+    const b = Math.max(a, Math.round(a + (z - a) * shown));
+    let deep = 0;
+    for (let i = a; i <= z; i++) deep = Math.max(deep, s.loss[i], s.var99[i]);
+    const Y = sky(goal, zero - 12, Math.log(0.5)),
+      unit = (h - zero) / (deep * 1.22);
+    heights(c, w, Y, [20]);
+    terrain(c, w, h, { a, b, x, step, top: zero, unit, loss: i => s.loss[i], limit: i => s.var99[i] });
+    const pts = [];
+    for (let i = Math.max(a, s.first); i <= Math.min(b, s.first + k0); i++)
+      pts.push([x(i) + step, Y(s.ai[i - s.first])]);
+    money(c, pts, C.ml, small ? 3 : 4);
+    if (pts.length) dot(c, ...pts[pts.length - 1], C.ml, small ? 5 : 7);
+    el("flag").style.cssText =
+      `left:${px + 14}px;top:${goal - (small ? 50 : 58)}px;opacity:${b >= s.first + k0 ? 1 : 0}`;
+  }
+
+  /* ---- the game ---- */
+  let G = null,
+    frame = 0,
+    before = 0;
+  const HINT = [
+    "Holding puts a tenth of your money on a break tomorrow.",
+    "A break makes your money grow elevenfold. A quiet day costs you the tenth.",
+    "Breaks tend to come in storms. Bet when it gets rough.",
+  ];
+
+  function begin(s) {
+    mode = "play";
+    G = {
+      s,
+      k: 0,
+      clock: 0,
+      wait: 1.4,
+      fast: 1,
+      hold: false,
+      money: 0,
+      path: [],
+      bets: [],
+      caught: 0,
+      last: -99,
+      flags: {},
+      born: performance.now(),
+      paused: false,
+    };
+    el("result").hidden = true;
+    hero.hidden = false;
+    for (const id of ["pitch", "legend", "flag"]) el(id).hidden = true;
+    hero.querySelector("nav").hidden = true;
+    el("hud").hidden = el("bet").hidden = false;
+    hero.classList.add("play");
+    el("where").textContent = s.right ? "A simulated market whose model is right" : s.name;
+    el("hint").textContent = HINT[0];
+    el("pause").textContent = "Pause";
+    el("fast").setAttribute("aria-pressed", "false");
+    hero.scrollIntoView({ behavior: "instant", block: "start" });
+    el("hold").focus({ preventScroll: true });
+    before = performance.now();
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(tick);
+  }
+
+  function hold(on) {
+    if (mode !== "play") return;
+    G.hold = on && G.flags.you === undefined;
+    el("hold").classList.toggle("on", G.hold);
+  }
+
+  function settle(quiet) {
+    const { s, k } = G,
+      hit = s.hit[k],
+      bet = G.hold && G.flags.you === undefined;
+    if (bet) G.money += Math.log(1 - STAKE + (hit ? STAKE * 100 : 0));
+    G.path.push(G.money);
+    G.bets.push(bet);
+    if (G.flags.you === undefined && G.money >= PROOF) {
+      G.flags.you = k;
+      hold(false);
+    }
+    G.k++;
+    if (hit) {
+      G.last = k;
+      G.caught += bet;
+      if (!quiet)
+        shout(
+          G.flags.you === k ? `${rs(G.money)}: proof!` : bet ? "Your money × 11" : "Broken, and you sat out",
+          s.loss[s.first + k],
+        );
+    }
+  }
+
+  function shout(text, loss) {
+    pop.textContent = text;
+    pop.classList.remove("on");
+    hero.classList.remove("hit");
+    G.pop = pop.offsetWidth; // reading it restarts the animation
+    pop.classList.add("on");
+    hero.classList.add("hit");
+    el("say").textContent =
+      `${G.s.day(G.k - 1)}: lost ${pct(loss)}, the limit broke. ${text}. You have ${rs(G.money)}.`;
+  }
+
+  function geometry() {
+    const w = tape.clientWidth,
+      h = tape.clientHeight,
+      small = w < 820,
+      hud = el("hud"),
+      s = G.s;
+    const goal = hud.offsetTop + hud.offsetHeight + (small ? 40 : 44),
+      zero = Math.round(goal + (h - goal) * (small ? 0.47 : 0.5));
+    let deep = 0;
+    for (let i = s.first - 40; i < s.first + s.n; i++) deep = Math.max(deep, s.loss[i], s.var99[i]);
+    return {
+      w,
+      h,
+      small,
+      goal,
+      zero,
+      unit: (el("bet").offsetTop - zero - 8) / deep,
+      now: w * (small ? 0.6 : 0.72),
+      step: small ? 9 : 15,
+    };
+  }
+
+  function drawGame() {
+    const [c, w, h] = fit(tape),
+      { small, goal, zero, unit, now, step } = geometry(),
+      { s } = G;
+    const rise = still ? 1 : ease(clamp((performance.now() - G.born) / 800, 0, 1));
+    const x = i => now + (i - s.first - G.clock) * step,
+      a = Math.max(0, Math.floor(s.first + G.clock - now / step) - 1),
+      b = s.first + G.k - 1;
+    const Y = sky(goal, zero - 14),
+      age = i => (i === b && G.k ? clamp((G.clock - G.k) / 0.35 + 0.2, 0.2, 1) : 1);
+    heights(c, w, Y, small ? [20, 1] : [20, 5, 1, 0.2]);
+    terrain(c, w, h, {
+      a,
+      b: Math.max(a, b),
+      x,
+      step,
+      top: zero,
+      unit: unit * rise,
+      tail: s.var99[Math.min(b + 1, s.loss.length - 1)],
+      loss: i => s.loss[i],
+      limit: i => s.var99[i],
+      grow: age,
+    });
+    c.fillStyle = C.ink;
+    for (let k = Math.max(0, a - s.first); k < G.k; k++)
+      if (G.bets[k]) c.fillRect(x(s.first + k) + 1, zero - 9, step - 2, 5);
+    const line = (get, last) => {
+      const out = a <= s.first ? [[x(s.first), Y(0)]] : [];
+      for (let k = Math.max(0, a - s.first); k <= last; k++) out.push([x(s.first + k) + step, Y(get(k))]);
+      return out;
+    };
+    const labels = [];
+    for (const [name, get, end, color, wide] of [
+      ["AI", k => s.ai[k], s.flags.ai, C.ml, 3],
+      ["You", k => G.path[k], G.flags.you, C.ink, 4],
+    ]) {
+      const last = Math.min(G.k - 1, end ?? Infinity),
+        pts = line(get, last),
+        p = pts[pts.length - 1] ?? [now, Y(0)],
+        v = last >= 0 ? get(last) : 0;
+      money(c, pts, color, wide);
+      dot(c, ...p, color);
+      labels.push({
+        name,
+        color,
+        x: p[0],
+        y: p[1],
+        text: `${name} ${rs(v)}`,
+        done: end !== undefined && end !== null && G.k > end,
+        day: end,
+      });
+    }
+    labels.sort((p, q) => p.y - q.y);
+    if (labels.every(l => !l.done) && labels[1].y - labels[0].y < 24) {
+      const m = (labels[0].y + labels[1].y) / 2;
+      labels[0].y = m - 12;
+      labels[1].y = m + 12;
+    }
+    c.textBaseline = "middle";
+    c.textAlign = "left";
+    const flags = labels.filter(l => l.done).map(l => [l.day, `${l.name}: proof`, l.color]);
+    for (const l of labels)
+      if (!l.done) {
+        c.font = font(small ? 17 : 22, 750);
+        c.fillStyle = l.color;
+        c.fillText(l.text, Math.min(l.x + 14, w - c.measureText(l.text).width - 8), l.y);
+      }
+    for (const [k, name] of [
+      [s.flags.published, "Published rule: proof"],
+      [s.flags.red, "Basel: red zone"],
+    ])
+      if (k !== null && G.k > k) flags.push([k, name, C.soft]);
+    c.font = font(small ? 13 : 15, 700);
+    flags
+      .sort((p, q) => p[0] - q[0])
+      .forEach(([k, name, color], i, all) => {
+        const px = x(s.first + k) + step,
+          wide = c.measureText(name).width + 16,
+          row = i && x(s.first + all[i - 1][0]) + step + 190 > px ? i % 2 : 0;
+        c.fillStyle = color;
+        c.fillRect(px - 1, goal - 4 - row * 26, 2, zero - goal + 4 + row * 26);
+        c.fillRect(px - 1, goal - 28 - row * 26, wide, 24);
+        c.fillStyle = C.snow;
+        c.fillText(name, px + 7, goal - 15 - row * 26);
+      });
+    pop.style.transform = `translate(${clamp(now - (G.pop ?? 0) / 2, 12, w - (G.pop ?? 0) - 12)}px,${zero + 10}px)`;
+    el("date").textContent = s.days
+      ? s.day(Math.min(G.k, s.n - 1), small ? "short" : "long")
+      : `Day ${Math.min(G.k + 1, s.n)}`;
+    el("holdsay").textContent =
+      G.flags.you !== undefined
+        ? "You have your proof"
+        : G.hold
+          ? `Betting ${rs(G.money + Math.log(STAKE))} a day`
+          : "Hold to bet";
+    el("hint").textContent =
+      G.flags.you !== undefined
+        ? "Now see how long the others take."
+        : HINT[G.bets.some(Boolean) ? (G.k > 45 ? 2 : 1) : 0];
+  }
+
+  function tick(t) {
+    if (mode !== "play") return;
+    const dt = Math.min(0.05, (t - before) / 1000),
+      { s } = G;
+    before = t;
+    if (!G.paused) {
+      const over = G.flags.you !== undefined && (s.flags.ai === null || G.k > s.flags.ai),
+        storm = G.k - G.last < 7;
+      if (G.wait > 0) G.wait -= dt;
+      else G.clock += dt * (over ? 40 : (storm ? 3 : 5.6) * G.fast); // time slows down after a break
+      while (G.k < Math.min(s.n, Math.floor(G.clock))) settle();
+    }
+    drawGame();
+    if (G.k >= s.n && G.clock > s.n + 0.8) return finish();
+    frame = requestAnimationFrame(tick);
+  }
+
+  function pause(on) {
+    if (mode !== "play") return;
+    G.paused = on;
+    hold(false);
+    el("pause").textContent = on ? "Carry on" : "Pause";
+  }
+
+  el("start").onclick = () => begin(S[0]);
+  el("pause").onclick = () => {
+    pause(!G.paused);
+    el("hold").focus({ preventScroll: true });
+  };
+  el("fast").onclick = e => {
+    G.fast = G.fast > 1 ? 1 : 2;
+    e.currentTarget.setAttribute("aria-pressed", G.fast > 1);
+    el("hold").focus({ preventScroll: true });
+  };
+  el("skip").onclick = () => {
+    hold(false);
+    while (G.k < G.s.n) settle(true);
+    finish();
+  };
+  for (const [target, only] of [
+    [tape, true],
+    [el("hold"), false],
+  ]) {
+    target.addEventListener("pointerdown", e => {
+      if (mode === "play") {
+        if (only) e.preventDefault();
+        target.setPointerCapture(e.pointerId);
+        hold(true);
+      }
+    });
+    for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) target.addEventListener(k, () => hold(false));
+    target.addEventListener("contextmenu", e => {
+      if (mode === "play") e.preventDefault();
+    });
+  }
+  addEventListener("keydown", e => {
+    if (
+      mode !== "play" ||
+      (e.key !== " " && e.key !== "Enter") ||
+      (e.target.closest("button") && e.target.id !== "hold")
+    )
+      return;
+    e.preventDefault();
+    if (!e.repeat) hold(true);
   });
-}
-ask.n = 0;
-for (const id of ["drop", "late", "real"]) el(id).onclick = () => { Q[id] = !Q[id]; ask(); };
-el("less").onclick = () => { Q.k = Math.max(1, Q.k - 1); Q.drop = true; ask(); };
-el("more").onclick = () => { Q.k = Math.min(20, Q.k + 1); Q.drop = true; ask(); };
-hill.addEventListener("pointermove", e => {
-  const i = clamp(Math.floor(e.offsetX / hill.clientWidth * DAYS), 0, DAYS - 1), v = D.lead[Q.real ? "real" : "fair"][i];
-  const sign = z => (z < 0 ? "\u2212" : "+") + Math.abs(z).toFixed(1);
-  tipAt(el("hilltip"), e.offsetX, e.offsetY, named(i + D.first), [`Lead so far ${sign(curve[i])}`, gone.includes(i) ? `This day (${sign(v)}) is removed` : `This day ${sign(v)}`]);
-});
-hill.addEventListener("pointerleave", () => { el("hilltip").hidden = true; });
+  addEventListener("keyup", e => {
+    if (e.key === " " || e.key === "Enter") hold(false);
+  });
+  addEventListener("blur", () => hold(false));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pause(true);
+  });
+  const heroSeen = new IntersectionObserver(
+    ([e]) => {
+      if (e.intersectionRatio < 0.3) pause(true);
+    },
+    { threshold: 0.3 },
+  );
+  heroSeen.observe(hero);
 
-/* ---- crashes ---- */
-const CRASHES = [["2024-06-04", "Election, 2024"], ["2020-03-23", "Covid, 2020"], ["2021-04-12", "Second wave, 2021"],
-  ["2022-02-24", "Ukraine, 2022"], ["2025-04-07", "Tariffs, 2025"], ["2026-03-23", "Iran, 2026"]];
-const replay = el("replay"), pick = el("book"), R = {day: at(CRASHES[0][0]), book: "Large cap", want: "Large cap", hover: -1};
+  /* ---- result ---- */
+  const WHO = [
+    ["you", "You"],
+    ["ai", "My AI inspector"],
+    ["published", "Best published rule"],
+    ["red", "Basel’s red zone"],
+  ];
 
-function drawReplay() {
-  const [c, w, h] = fit(replay), b = D.books[R.book], n = w < 600 ? 46 : 96, step = w / n, top = 34;
-  const a = Math.max(0, R.day - Math.round(n * .45)), z = Math.min(D.dates.length - 1, a + n - 1), x = i => (i - a) * step;
-  let deep = 5;
-  for (let i = a; i <= z; i++) deep = Math.max(deep, b.loss[i], b[STD][i], b[ML][i]);
-  terrain(c, w, h, {a, b: z, x, step, top, unit: (h - top - 34) / deep, every: deep > 12 ? 5 : deep > 6 ? 2 : 1,
-    loss: i => b.loss[i], limit: i => b[STD][i], other: i => b[ML][i]});
-  c.font = font(13, 650); c.textBaseline = "bottom"; c.fillStyle = C.ink;
-  c.textAlign = "center"; c.fillText(nice(R.day), clamp(x(R.day) + step / 2, 70, w - 70), top - 8);
-  if (R.hover >= 0) { c.fillStyle = C.hit; c.globalAlpha = .8; c.fillRect(x(R.hover) + step / 2 - .75, top, 1.5, h); c.globalAlpha = 1; }
-  replay.day = px => clamp(a + Math.floor(px / step), a, z);
-}
+  function finish() {
+    const { s } = G;
+    mode = "done";
+    cancelAnimationFrame(frame);
+    hero.classList.remove("play", "hit");
+    hero.hidden = true;
+    el("result").hidden = false;
+    G.done = { ...s.flags, you: G.flags.you ?? null };
+    const { you, ai } = G.done,
+      had = rs(G.money);
+    el("won").textContent = s.right
+      ? you !== null
+        ? "You got to ₹20 by luck"
+        : `You ended with ${had}`
+      : you === null && ai === null
+        ? "Nobody proved it wrong this time"
+        : you === null
+          ? `You ended with ${had}. The AI had its proof after ${ai + 1} days.`
+          : ai === null
+            ? `You proved it wrong after ${you + 1} days. The AI never did.`
+            : you < ai
+              ? `You beat the AI by ${many(ai - you, "day")}`
+              : you === ai
+                ? "You and the AI had your proof on the same day"
+                : `You proved it wrong, ${many(you - ai, "day")} after the AI`;
+    el("ran").textContent = s.right
+      ? "This model knew the true risk of every single day, so there was nothing to find."
+      : `The model was historical simulation: it copies the worst days of the last 250. ${s.note}`;
+    el("flags").replaceChildren(
+      ...WHO.filter(([k]) => !(s.right && k === "published")).map(([k, name]) => {
+        const li = document.createElement("li"),
+          b = document.createElement("b"),
+          i = document.createElement("span"),
+          d = G.done[k];
+        li.className = k;
+        b.textContent = name;
+        i.textContent =
+          d === null
+            ? k === "red"
+              ? "never got there"
+              : k === "you"
+                ? `no proof, ${had} left`
+                : "no proof"
+            : `${s.days ? s.day(d) + ", " : ""}day ${d + 1}`;
+        li.append(b, i);
+        return li;
+      }),
+    );
+    const bets = G.bets.slice(0, (you ?? s.n - 1) + 1).filter(Boolean).length,
+      breaks = s.hit.slice(0, (you ?? s.n - 1) + 1).filter(Boolean).length;
+    const lead = document.createElement("b");
+    lead.textContent = bets
+      ? `You bet on ${many(bets, "day")} and caught ${G.caught} of ${many(breaks, "break")}. `
+      : "You never placed a bet. ";
+    el("lesson").replaceChildren(
+      lead,
+      s.right
+        ? "When a model is right, its breaks come out of the blue, so no timing helps. Fewer than 1 game in 20 ends at ₹20. Every new round is a new market."
+        : "This model learns slowly, so its breaks come in storms. Betting when it gets rough finds that out quickly. Basel’s rule only counts to ten.",
+    );
+    el("control").textContent = s.right ? "Another market with a right model" : "Now try a model that is right";
+    showStory(s.right ? null : S.indexOf(s));
+    drawResult();
+    el("replay").setAttribute("aria-label", [...el("flags").children].map(li => li.textContent).join(". "));
+    el("result").scrollIntoView({ behavior: "instant", block: "start" });
+    el("result").focus({ preventScroll: true });
+  }
 
-// The momentum portfolios need a year of history, so they miss the early crashes.
-const covers = book => D.books[book][STD][Math.max(0, R.day - 50)] > 0;
+  function drawResult() {
+    if (el("result").hidden) return;
+    const [c, w, h] = fit(el("replay")),
+      { s } = G,
+      small = w < 700,
+      rows = small ? 4 : 2,
+      goal = 10 + rows * 27,
+      zero = Math.round(goal + (h - goal) * 0.47);
+    const step = w / (s.n + 3),
+      x = k => k * step,
+      Y = sky(goal, zero - 10);
+    let deep = 0;
+    for (let i = s.first; i < s.first + s.n; i++) deep = Math.max(deep, s.loss[i], s.var99[i]);
+    heights(c, w, Y, small ? [20, 1] : [20, 5, 1, 0.2]);
+    terrain(c, w, h, {
+      a: 0,
+      b: s.n - 1,
+      x,
+      step,
+      top: zero,
+      unit: (h - zero) / (deep * 1.25),
+      loss: k => s.loss[s.first + k],
+      limit: k => s.var99[s.first + k],
+    });
+    c.fillStyle = C.ink;
+    G.bets.forEach((b, k) => {
+      if (b) c.fillRect(x(k), zero - 6, step + 0.3, 4);
+    });
+    for (const [get, end, color, wide] of [
+      [k => s.ai[k], G.done.ai, C.ml, 2.5],
+      [k => G.path[k], G.done.you, C.ink, 3.5],
+    ]) {
+      const pts = [[0, Y(0)]];
+      for (let k = 0; k <= (end ?? s.n - 1); k++) pts.push([x(k) + step, Y(get(k))]);
+      money(c, pts, color, wide);
+    }
+    const names = { you: "You", ai: "AI", published: "Published rule", red: "Basel" },
+      color = { you: C.ink, ai: C.ml, published: C.loss, red: C.soft },
+      ends = [];
+    c.font = font(small ? 13 : 15, 700);
+    c.textBaseline = "middle";
+    c.textAlign = "left";
+    for (const k of Object.keys(names)
+      .filter(k => (G.done[k] ?? null) !== null)
+      .sort((p, q) => G.done[p] - G.done[q])) {
+      const px = x(G.done[k]) + step,
+        wide = c.measureText(names[k]).width + 16,
+        left = px + wide > w ? px - wide + 1 : px - 1;
+      let row = 0;
+      while (row < rows - 1 && ends[row] !== undefined && ends[row] > left - 4) row++;
+      ends[row] = left + wide;
+      const y = goal - 28 - row * 27;
+      c.fillStyle = color[k];
+      c.fillRect(px - 1, y, 2, zero - y);
+      c.fillRect(left, y, wide, 24);
+      c.fillStyle = C.snow;
+      c.fillText(names[k], left + 8, y + 13);
+    }
+  }
+  el("replay").addEventListener("pointermove", e => {
+    const { s } = G,
+      k = clamp(Math.floor((e.offsetX / el("replay").clientWidth) * (s.n + 3)), 0, s.n - 1),
+      l = s.loss[s.first + k];
+    const held = (p, end) => rs(p[Math.min(k, end ?? k)]);
+    tipAt(el("replaytip"), e.offsetX, e.offsetY, s.days ? s.day(k) : `Day ${k + 1}`, [
+      `${l > 0 ? "Lost" : "Gained"} ${pct(Math.abs(l))}. Limit ${pct(s.var99[s.first + k])}`,
+      `You ${held(G.path, G.done.you)}, AI ${held(s.ai, G.done.ai)}`,
+    ]);
+  });
+  el("replay").addEventListener("pointerleave", () => {
+    el("replaytip").hidden = true;
+  });
+  const showStory = pills(
+    "stories",
+    S.map((s, i) => [i, s.title]),
+    i => begin(S[i]),
+  );
+  el("control").onclick = () => begin(simulated(Math.floor(Math.random() * 2 ** 31)));
 
-function crash() {
-  for (const o of pick.options) o.disabled = !covers(o.value);
-  pick.value = R.book = covers(R.want) ? R.want : "Large cap";
-  const b = D.books[R.book], i = R.day, l = b.loss[i], v = m => cr(b[m][i]), n = m => cr(b[m][i + 1]);
-  el("crashsay").textContent = `On ${named(i)} the ${R.book} portfolio ${l > 0 ? "lost" : "gained"} ${cr(Math.abs(l))}. The standard model’s limit was ${v(STD)} and the ML model’s ${v(ML)}. A day later they were ${n(STD)} and ${n(ML)}.`
-    + (R.book === R.want ? "" : ` The ${R.want} portfolio starts later than this.`);
-  for (const e of el("events").children) e.setAttribute("aria-pressed", e.dataset.d === D.dates[i]);
-  drawReplay();
-}
-for (const [d, name] of CRASHES) {
-  const b = document.createElement("button");
-  b.textContent = name; b.dataset.d = d;
-  b.onclick = () => { R.day = at(d); crash(); };
-  el("events").append(b);
-}
-for (const b of names) pick.add(new Option(b, b, false, b === R.book));
-pick.onchange = () => { R.want = pick.value; crash(); };
-replay.addEventListener("pointermove", e => {
-  const i = R.hover = replay.day(e.offsetX), b = D.books[R.book];
-  drawReplay();
-  tipAt(el("replaytip"), e.offsetX, e.offsetY, named(i), [result(b.loss[i]), `Standard limit ${cr(b[STD][i])}`, `ML limit ${cr(b[ML][i])}`]);
-});
-replay.addEventListener("pointerleave", () => { R.hover = -1; el("replaytip").hidden = true; drawReplay(); });
+  /* ---- 1,000 gamblers ---- */
+  const crowd = el("crowd"),
+    TEN = 2500,
+    EVERY = 10,
+    TRUTHS = [
+      [0.01, "1 day in 100, as it says"],
+      [0.02, "2 days"],
+      [0.03, "3 days"],
+    ];
+  const W = { q: 0.01, seed: 1939, run: 0, at: 0, g: [] };
+  const SAY = {
+    0.01: "The model is right, so these were just lucky. Statisticians accept as proof what luck brings to fewer than 1 in 20. That is why the bar is ₹20.",
+    0.02: "The same gamblers and the same tickets, but the limit breaks twice as often as the model says. Now most of them find out.",
+    0.03: "At three times the promised rate, nearly everyone finds out.",
+  };
 
-/* ---- start ---- */
-for (const a of document.querySelectorAll('a[href^="#"]')) a.onclick = e => {
-  e.preventDefault();                                  // plain #links would leave the page when it is embedded
-  document.querySelector(a.getAttribute("href")).scrollIntoView();
-};
-function redraw() {
-  if (mode === "idle") idle();
-  if (mode === "play") drawGame();
-  if (mode === "done") panels();
-  drawDots(); drawHill(); drawReplay();
-}
-const sized = new ResizeObserver(redraw);
-sized.observe(document.body);
-choose(STD); ask(true); crash();
-document.fonts.ready.then(redraw);
-animate(2200, p => { shown = p * p * (3 - 2 * p); if (mode === "idle") idle(); });
+  function crowdY(h) {
+    const goal = 34,
+      zero = h - 200;
+    return [goal, zero, sky(goal, zero - 4, Math.log(0.02))];
+  }
+  function drawCrowd(from, to) {
+    const cv = crowd,
+      w = cv.clientWidth,
+      h = cv.clientHeight;
+    let c;
+    if (from === 0) [c] = fit(cv);
+    else c = cv.getContext("2d");
+    const [, zero, Y] = crowdY(h),
+      x = i => (i / (TEN / EVERY)) * w;
+    const thin = w < 600 ? 0.8 : 1;
+    for (const pass of [0, 1]) {
+      c.beginPath();
+      for (const { path, done } of W.g) {
+        const won = done > 0;
+        if (won !== !!pass) continue;
+        const end = won ? Math.min(to, Math.ceil(done / EVERY)) : to;
+        if (end <= from) continue;
+        c.moveTo(x(from), Y(path[from]));
+        for (let i = from + 1; i <= end; i++) {
+          if (path[i - 1] < -4.2 && path[i] < -4.2) c.moveTo(x(i), Y(path[i]));
+          else c.lineTo(x(i), Y(path[i]));
+        }
+      }
+      c.strokeStyle = pass ? C.hit : C.loss;
+      c.lineWidth = pass ? thin * 1.2 : thin;
+      c.globalAlpha = pass ? 0.7 : 0.17;
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+    heights(c, w, Y, [20, 1, 0.1], C.snow);
+    c.fillStyle = C.ground;
+    c.fillRect(0, zero, w, h - zero);
+    c.fillStyle = C.mist;
+    c.font = font(12.5);
+    c.textBaseline = "top";
+    c.textAlign = "left";
+    for (let yr = 0; yr < 10; yr += w < 600 ? 3 : 1)
+      c.fillText(`Year ${yr + 1}`, Math.max(yr ? 0 : gutter(w), x((yr * YEAR) / EVERY) + 4), zero + 8);
+  }
+  function deal(quick) {
+    const run = ++W.run,
+      last = TEN / EVERY;
+    W.g = Models.gamblers(W.seed, W.q);
+    const when = W.g
+      .filter(g => g.done > 0)
+      .map(g => g.done)
+      .sort((a, b) => a - b);
+    el("madesay").textContent = SAY[W.q];
+    W.at = 0;
+    animate(quick ? 0 : 2600, p => {
+      if (run !== W.run) return;
+      const to = Math.max(1, Math.round(last * p));
+      if (to > W.at) {
+        drawCrowd(W.at, to);
+        W.at = to;
+      }
+      el("made").textContent = when.filter(d => d <= to * EVERY).length;
+    });
+  }
+  pills("truths", TRUTHS, q => {
+    W.q = q;
+    deal();
+  })(0.01);
+  el("deal").onclick = () => {
+    W.seed = Math.floor(Math.random() * 2 ** 31);
+    deal();
+  };
+
+  /* ---- the speed limit ---- */
+  const wall = el("wall"),
+    TOP = 12,
+    Q0 = 0.01,
+    Q1 = 0.05;
+  let often = 0.02;
+  const least = q => PROOF / Inspector.kl(q) / YEAR; // years that any test needs on average
+  const span = v => (v < 1 ? `${Math.round(v * 12)} months` : `${v.toFixed(1)} years`);
+
+  function drawWall() {
+    const [c, w, h] = fit(wall),
+      side = gutter(w),
+      top = w < 820 ? 24 : 70,
+      foot = h - 46,
+      x = q => side + ((q - Q0) / (Q1 - Q0)) * (w - 2 * side),
+      y = v => foot - (v / TOP) * (foot - top);
+    const ground = new Path2D();
+    ground.moveTo(-4, h + 4);
+    ground.lineTo(-4, -4);
+    for (let q = 0.0102; q <= 0.0521; q += 0.0002) ground.lineTo(x(q), Math.max(-4, y(least(q))));
+    ground.lineTo(w + 4, y(least(0.0525)));
+    ground.lineTo(w + 4, h + 4);
+    ground.closePath();
+    c.fillStyle = C.rule;
+    c.font = font(12.5);
+    c.textAlign = "right";
+    c.textBaseline = "bottom";
+    for (let v = 2; v <= TOP; v += 2) {
+      c.fillStyle = C.rule;
+      c.fillRect(0, y(v), w, 1);
+      c.fillStyle = C.soft;
+      c.fillText(`${v} years`, w - side, y(v) - 4);
+    }
+    c.fillStyle = C.ground;
+    c.fill(ground);
+    c.fillStyle = C.mist;
+    c.textAlign = "center";
+    const small = w < 820;
+    for (let q = 1; q <= 5; q++)
+      c.fillText(
+        small ? `${q} in 100` : q === 1 ? "as often as it says" : `${q} times as often`,
+        clamp(x(q / 100), side + (small ? 20 : 50), w - side - (small ? 20 : 44)),
+        h - 8,
+      );
+    c.setLineDash([6, 5]);
+    c.strokeStyle = C.hit;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(0, y(1));
+    c.lineTo(w, y(1));
+    c.stroke();
+    c.setLineDash([]);
+    c.textAlign = "right";
+    c.fillStyle = C.ink;
+    c.font = font(14, 650);
+    c.fillText("Basel’s rule looks at one year", w - side, y(1) - 8);
+    c.textAlign = "left";
+    c.fillStyle = C.snow;
+    c.font = font(w < 700 ? 19 : 44, 780);
+    c.fillText("Impossible", side, y(1) - 12);
+    const px = x(often),
+      py = y(Math.min(TOP + 0.6, least(often)));
+    c.fillStyle = C.ink;
+    c.fillRect(px - 1, 0, 2, py);
+    dot(c, px, py, C.hit, 13);
+    wall.q = p => clamp(Q0 + ((p - side) / (w - 2 * side)) * (Q1 - Q0), 0.012, Q1);
+    const box = document.querySelector(".wallsay"),
+      right = px + box.offsetWidth < w - side - 70;
+    box.style.transform = small ? "" : `translate(${right ? px + 18 : px - box.offsetWidth - 18}px,14px)`;
+  }
+  function setOften(q) {
+    often = Math.round(q * 1000) / 1000;
+    el("often").value = often * 100;
+    el("years").textContent = span(least(often));
+    el("yearsay").textContent =
+      `at least, on average, if the limit breaks on ${(often * 100).toFixed(1)} days in 100 instead of 1`;
+    drawWall();
+  }
+  el("often").oninput = e => setOften(e.target.value / 100);
+  wall.addEventListener("pointerdown", e => {
+    wall.setPointerCapture(e.pointerId);
+    setOften(wall.q(e.offsetX));
+    const move = m => setOften(wall.q(m.offsetX));
+    wall.addEventListener("pointermove", move);
+    const up = () => wall.removeEventListener("pointermove", move);
+    for (const k of ["pointerup", "pointercancel"]) wall.addEventListener(k, up, { once: true });
+  });
+
+  /* ---- how close do the inspectors get? ---- */
+  const RACERS = [
+    ["ideal", "Someone who knows the truth"],
+    ["AI", "My AI inspector"],
+    ["published", "Best published rule"],
+    ["counter", "Betting on the count alone"],
+    ["red zone", "Basel’s red zone"],
+  ];
+  const ABOUT = {
+    hs: "Historical simulation is right about how often, more or less, but not about when. A count hears only the first part.",
+    ewma: "RiskMetrics reacts fast but assumes mild, bell-shaped losses. It breaks too often and too deep.",
+    low: "The shape is right, but every limit is 15% too low. There is no timing to exploit, so a perfect count would already hear most of it.",
+    thin: "Volatility is right, but the model expects bell-shaped losses. That is the hardest mistake to find. On its own the AI would lose money here, and the published half of its bets does the work.",
+  };
+  function suspect(k) {
+    const l = D.lab[k];
+    el("race").replaceChildren(
+      ...RACERS.map(([id, name]) => {
+        const li = document.createElement("li"),
+          v = l.median[id],
+          n = document.createElement("span"),
+          b = document.createElement("i"),
+          t = document.createElement("b");
+        li.className = id === "AI" ? "ai" : id === "ideal" ? "ideal" : "";
+        n.textContent = name;
+        b.style.setProperty("--w", `${(v ?? 10) * 10}%`);
+        t.textContent = v === null ? "over 10" : v.toFixed(1);
+        if (v === null) b.className = "open";
+        li.append(n, b, t);
+        return li;
+      }),
+    );
+    const parts = [
+      ["how often", l.often],
+      ["when", l.when - l.often],
+      ["how deep", l.limit - l.when],
+    ];
+    el("leak").replaceChildren(
+      ...parts.map(([name, v], i) => {
+        const d = document.createElement("div"),
+          b = document.createElement("b"),
+          s = document.createElement("span");
+        d.style.flexGrow = Math.max(v, 0.04);
+        d.className = `p${i}`;
+        b.textContent = v.toFixed(1);
+        s.textContent = name;
+        d.append(b, s);
+        return d;
+      }),
+    );
+    el("leak").style.setProperty("--w", `${(l.limit / 4.6) * 100}%`);
+    const got = Math.max(0, l.ai / l.limit);
+    el("leaksay").textContent =
+      `In nats, where 3.0 make one proof. ${ABOUT[k]} ${got > 0 ? `My AI picks up ${Math.round(got * 100)}% of all there is.` : ""}`;
+  }
+  pills(
+    "suspects",
+    [
+      ["hs", "Historical simulation"],
+      ["ewma", "RiskMetrics"],
+      ["low", "Limits 15% too low"],
+      ["thin", "Tail too thin"],
+    ],
+    suspect,
+  )("hs");
+
+  /* ---- 36 markets ---- */
+  const codes = el("codes"),
+    B = { m: "HS", i: "AI", runs: [], hover: null, run: 0 };
+  const MODELS = {
+    HS: "historical simulation",
+    EWMA: "RiskMetrics",
+    "GARCH-t": "GARCH-t",
+    "GJR-FHS": "GJR-FHS",
+    Exchange: "the room’s limit",
+  };
+  const last = Math.max(...D.proofs.spans.flat(2));
+
+  function rowsOf(w, h) {
+    const label = w < 700 ? 0 : 150,
+      side = gutter(w),
+      top = 28,
+      foot = 30,
+      n = D.proofs.books.length,
+      gaps = D.proofs.groups.length - 1;
+    const row = (h - top - foot - gaps * 20) / n,
+      group = i => D.proofs.groups.findIndex(g => i < g[1]);
+    return {
+      side,
+      row,
+      top,
+      x: d => side + label + (d / last) * (w - 2 * side - label),
+      y: i => top + i * row + group(i) * 20,
+      label,
+    };
+  }
+  function drawCodes(fade = 1, old = []) {
+    const [c, w, h] = fit(codes),
+      { side, row, top, x, y, label } = rowsOf(w, h),
+      thick = Math.max(3, row - (row > 9 ? 4 : 2));
+    c.fillStyle = C.rule;
+    D.proofs.spans.forEach((s, i) => {
+      for (const [a, b] of s) c.fillRect(x(a), y(i) + thick / 2 - 0.75, x(b) - x(a), 1.5);
+    });
+    c.fillStyle = C.hit;
+    for (const [set, alpha] of [
+      [old, 1 - fade],
+      [B.runs, fade],
+    ]) {
+      c.globalAlpha = alpha;
+      for (const [i, , b] of set) c.fillRect(x(b) - 1, y(i), w < 700 ? 1.6 : 2.2, thick);
+    }
+    c.globalAlpha = 1;
+    if (B.hover) {
+      const [i, , b] = B.hover;
+      c.fillStyle = C.ink;
+      c.fillRect(x(b) - 2, y(i) - 2, 5, thick + 4);
+    }
+    if (label) {
+      c.font = font(12.5);
+      c.fillStyle = C.ink;
+      c.textAlign = "left";
+      c.textBaseline = "middle";
+      D.proofs.books.forEach((b, i) => c.fillText(b, side, y(i) + thick / 2 + 1));
+    } else {
+      c.font = font(12.5, 650);
+      c.fillStyle = C.ink;
+      c.textAlign = "left";
+      c.textBaseline = "bottom";
+      D.proofs.groups.forEach(([name], g) => c.fillText(name, side, y(g ? D.proofs.groups[g - 1][1] : 0) - 5));
+    }
+    c.font = font(12.5);
+    c.fillStyle = C.soft;
+    c.textAlign = "left";
+    c.textBaseline = "bottom";
+    for (let yr = 1990; yr <= 2025; yr += w < 700 ? 10 : 5)
+      c.fillText(yr, x((Date.UTC(yr, 0, 1) - day0) / 864e5), h - 6);
+    c.fillStyle = C.ink;
+    c.textAlign = "center";
+    c.font = font(12.5, 650);
+    for (const [t, name] of [
+      [Date.UTC(2008, 9, 1), "Lehman"],
+      [Date.UTC(2020, 2, 12), "Covid"],
+    ])
+      c.fillText(name, x((t - day0) / 864e5), top - 6);
+  }
+  function chosen(quick) {
+    const key = `${B.i}|${B.m}`,
+      r = D.proofs.runs[key],
+      old = B.runs,
+      m = u8(r.m),
+      a = u16(r.a),
+      b = u16(r.b),
+      run = ++B.run,
+      t = D.rate[key];
+    B.runs = Array.from(m, (v, k) => [v, a[k], b[k]]);
+    B.hover = null;
+    el("codetip").hidden = true;
+    const verb = B.i === "red zone" ? "put into the red zone" : "proved wrong",
+      name = MODELS[B.m];
+    el("tally").textContent = `${name[0].toUpperCase() + name.slice(1)} was ${verb} ${t.proofs} times`;
+    el("lines").textContent =
+      B.i === "red zone"
+        ? "Every pink line is a day on which the count reached 10 breaks within 250 days. It then starts again from zero."
+        : `Every pink line is a day on which the inspector had turned ₹1 into ₹20. It then starts again with ₹1. A model that is right would collect at most ${el("lines").dataset.right} lines in this whole picture, on average.`;
+    el("rate").textContent =
+      `That is once every ${t.years.toFixed(1)} market-years.${t.proofs > 100 ? " The lines stand under each other because a shock hits every market at once." : ""}`;
+    animate(quick ? 0 : 500, p => {
+      if (run === B.run) drawCodes(p, old);
+    });
+  }
+  pills(
+    "models",
+    [
+      ["HS", "Historical simulation"],
+      ["EWMA", "RiskMetrics"],
+      ["GARCH-t", "GARCH-t"],
+      ["GJR-FHS", "GJR-FHS"],
+      ["Exchange", "The room"],
+    ],
+    m => {
+      B.m = m;
+      chosen();
+    },
+  )("HS");
+  pills(
+    "inspectors",
+    [
+      ["AI", "AI"],
+      ["volatility", "Volatility"],
+      ["published", "Published rule"],
+      ["red zone", "Basel’s red zone"],
+    ],
+    i => {
+      B.i = i;
+      chosen();
+    },
+  )("AI");
+  codes.addEventListener("pointermove", e => {
+    const g = rowsOf(codes.clientWidth, codes.clientHeight);
+    let near = null,
+      dist = 20;
+    for (const r of B.runs) {
+      const d = Math.hypot(g.x(r[2]) - e.offsetX, 1.6 * (g.y(r[0]) + g.row / 2 - e.offsetY));
+      if (d < dist) {
+        dist = d;
+        near = r;
+      }
+    }
+    if (near !== B.hover) {
+      B.hover = near;
+      drawCodes();
+    }
+    if (!near) return void (el("codetip").hidden = true);
+    const [i, a, b] = near;
+    tipAt(el("codetip"), g.x(b), g.y(i), D.proofs.books[i], [
+      `${B.i === "red zone" ? "Red zone" : "Proof"} on ${nice(b)}`,
+      `Counting from ${nice(a)}`,
+    ]);
+  });
+  codes.addEventListener("pointerleave", () => {
+    B.hover = null;
+    el("codetip").hidden = true;
+    drawCodes();
+  });
+
+  /* ---- the room: you are the market ---- */
+  const purse = el("purse"),
+    NAMES = ["Historical simulation", "RiskMetrics", "GARCH-t", "GJR-FHS", "The AI"],
+    SHORT = [["Hist.", "simul."], ["Risk", "Metrics"], ["GARCH-t"], ["GJR-FHS"], ["The AI"]];
+  const RQ = f32(D.room.q),
+    RL = f32(D.room.loss),
+    ROOMDAYS = RL.length;
+  const N = { w: [], view: [], day: 0, broke: 0, days: 0, timer: 0, real: false };
+  const roomToday = () => {
+    const q = NAMES.map((_, i) => RQ.slice((N.day * 5 + i) * 3, (N.day * 5 + i) * 3 + 3)),
+      limit = Models.clear(N.w, q);
+    return { q, limit, p: q.map(m => Models.curve(limit, m)) };
+  };
+  function drawPurse() {
+    const [c, w, h] = fit(purse),
+      side = gutter(w),
+      small = w < 700,
+      top = 54,
+      foot = h - (small ? 62 : 70),
+      wide = (w - 2 * side) / 5,
+      { limit, p } = roomToday();
+    c.fillStyle = "rgba(169,203,216,.35)";
+    c.fillRect(0, top, w, 1.5);
+    c.font = font(small ? 13 : 15, 650);
+    c.fillStyle = C.mist;
+    c.textBaseline = "bottom";
+    c.textAlign = "left";
+    c.fillText("₹5 is all the money there is", side, top - 8);
+    c.textAlign = "right";
+    c.fillText(small ? `Limit ${pct(limit)}` : `Tomorrow’s limit: a loss of ${pct(limit)}`, w - side, top - 8);
+    N.view.forEach((v, i) => {
+      const x = side + i * wide,
+        bar = wide - (small ? 6 : 14),
+        y = foot - v * (foot - top);
+      c.fillStyle = i === 4 ? C.ml : C.loss;
+      c.fillRect(x, y, bar, foot - y);
+      c.fillStyle = C.snow;
+      c.textAlign = "left";
+      c.textBaseline = "bottom";
+      c.font = font(small ? 17 : 26, 750);
+      c.fillText("₹" + (v * 5).toFixed(2), x, y - 5);
+      c.textBaseline = "top";
+      c.font = font(small ? 13 : 15, 650);
+      if (small) SHORT[i].forEach((s, k) => c.fillText(s, x, foot + 26 + 15 * k));
+      else c.fillText(NAMES[i], x, foot + 10);
+      c.fillStyle = C.mist;
+      c.font = font(13.5);
+      c.fillText(small ? pct(p[i]) : `sees a ${pct(p[i])} chance of a break`, x, foot + (small ? 8 : 32));
+    });
+  }
+  function roomSay() {
+    const top = N.w.indexOf(Math.max(...N.w)),
+      rich = Math.max(...N.w) * 5;
+    const lead = document.createElement("b");
+    lead.textContent = N.days
+      ? `The richest is ${NAMES[top][0] === "T" ? "the" + NAMES[top].slice(3) : NAMES[top]} with ₹${rich.toFixed(2)}. `
+      : "Go ahead. ";
+    el("rich").replaceChildren(
+      lead,
+      N.days
+        ? `${N.real ? "S&P 500 from March 2007" : "Your market"}: ${many(N.days, "day")}, ${many(N.broke, "break")}. ${rich > 4.9 ? "One model owns almost everything, and ₹5 is still the end of the road." : rich > 3.5 ? "Getting there. But ₹5 is the ceiling." : "₹20 would prove the room wrong."}`
+        : "A model gains when it saw the day coming better than the others did.",
+    );
+  }
+  function night(broke, ms = 260) {
+    const { p, limit } = roomToday();
+    if (broke === null) broke = RL[N.day] > limit;
+    N.w = Models.settle(N.w, p, broke);
+    N.broke += broke;
+    N.days++;
+    N.day = (N.day + 1) % ROOMDAYS;
+    const from = N.view.slice(),
+      run = (N.run = (N.run ?? 0) + 1);
+    animate(ms, t => {
+      if (run !== N.run) return;
+      const q = ease(t);
+      N.view = N.w.map((v, i) => from[i] + (v - from[i]) * q);
+      drawPurse();
+    });
+    roomSay();
+    return broke;
+  }
+  function auto(n, broke, gap) {
+    clearInterval(N.timer);
+    if (still) {
+      for (let i = 0; i < n; i++) night(broke, 0);
+      return;
+    }
+    N.timer = setInterval(() => {
+      if (n-- <= 0) return clearInterval(N.timer);
+      night(broke, 60);
+    }, gap);
+  }
+  function openRoom() {
+    clearInterval(N.timer);
+    Object.assign(N, { w: Array(5).fill(0.2), day: 0, broke: 0, days: 0, real: false });
+    N.view = N.w.slice();
+    drawPurse();
+    roomSay();
+  }
+  el("crack").onclick = () => {
+    clearInterval(N.timer);
+    N.real = false;
+    night(true);
+  };
+  el("quiet").onclick = () => {
+    clearInterval(N.timer);
+    N.real = false;
+    night(false);
+  };
+  el("quiets").onclick = () => {
+    N.real = false;
+    auto(20, false, 40);
+  };
+  el("real").onclick = () => {
+    openRoom();
+    N.real = true;
+    auto(ROOMDAYS, null, 32);
+  };
+  el("fresh").onclick = openRoom;
+
+  /* ---- build a limit ---- */
+  const works = el("works"),
+    IND = {
+      days: u16(D.books.days),
+      first: D.books.first,
+      r: Object.fromEntries(Object.entries(D.books.returns).map(([k, v]) => [k, f32(v)])),
+    };
+  const K = { kind: "mine", book: "Nifty 50", cache: {}, own: null, out: null };
+  const netOf = d => {
+    let k = 0;
+    NETS.forEach((n, i) => {
+      if (d >= (Date.parse(n) - day0) / 864e5) k = i;
+    });
+    return k;
+  };
+  const NETLIST = NETS.map(n => D.nets[n]);
+  const halfLife = v => 3 * (500 / 3) ** (v / 100);
+
+  function subject() {
+    // the portfolio, and what the network believes about it
+    if (K.own) return K.own;
+    const r = IND.r[K.book],
+      miss = IND.days.length - r.length,
+      days = IND.days.slice(miss); // momentum starts a year later
+    return (K.cache[K.book] ??= {
+      r,
+      loss: r.map(v => -v),
+      days,
+      first: IND.first - miss,
+      belief: Inspector.believe(r, NETLIST, t => netOf(days[t])),
+    });
+  }
+  function limitsOf(s) {
+    const m = +el("margin").value;
+    if (s.limits) return s.limits;
+    return K.kind === "hs"
+      ? Models.history(s.loss, s.first)
+      : K.kind === "ewma"
+        ? Models.riskMetrics(s.loss, s.first)
+        : K.kind === "flat"
+          ? Models.flat(s.loss, s.first, (m + 40) / 1000)
+          : Models.yours(s.loss, s.first, halfLife(+el("memory").value), 1 + m / 100);
+  }
+  function work() {
+    const s = subject(),
+      limits = limitsOf(s),
+      o = Inspector.inspect(s.r, limits, s.first, s.belief),
+      mean = limits.reduce((a, l) => a + l.var99, 0) / limits.length;
+    K.out = { ...o, s, limits, mean };
+    const half = Math.round(halfLife(+el("memory").value)),
+      m = +el("margin").value,
+      n = o.proofs.length;
+    el("d1").hidden = K.own || K.kind !== "mine";
+    el("d2").hidden = K.own || !["mine", "flat"].includes(K.kind);
+    el("o1").textContent = `half gone after ${many(half, "day")}`;
+    el("d2").firstElementChild.firstChild.textContent = K.kind === "flat" ? "Limit " : "Safety margin ";
+    el("o2").textContent =
+      K.kind === "flat" ? cr((m + 40) / 1000) : (m > 0 ? "+" : m < 0 ? "\u2212" : "") + Math.abs(m) + "%";
+    el("caught").textContent = n;
+    const end = o.money[o.money.length - 1],
+      room = K.own ? 0 : D.india[K.book].Exchange[1];
+    el("caughtsay").textContent = n
+      ? `${n === 1 ? "proof" : "proofs"} that this limit is wrong. The first came on ${nice(s.days[s.first + o.proofs[0]])}.`
+      : K.own
+        ? `proofs. The AI is left with ${rs(end)}, so it found nothing.`
+        : mean >= room
+          ? "proofs. It survived, but your limit is deeper than the room’s, and deep limits cost money."
+          : "proofs, and shallower than the room. Well done! But you tuned it on the days it was judged on. The room could not.";
+    board(n, mean);
+    works.setAttribute("aria-label", `${n} proofs. Average limit ${cr(mean)}.`);
+    drawWorks();
+  }
+  function board(n, mean) {
+    const rows = [["Your model", n, mean]];
+    if (!K.own)
+      for (const [m, name] of [
+        ["HS", "Historical simulation"],
+        ["EWMA", "RiskMetrics"],
+        ["Exchange", "The room"],
+      ])
+        rows.push([name, ...D.india[K.book][m]]);
+    el("board").tBodies[0].replaceChildren(
+      ...rows.map(([name, p, v], i) => {
+        const tr = document.createElement("tr");
+        [name, p, cr(v)].forEach((t, j) => {
+          const c = document.createElement(j ? "td" : "th");
+          if (!j) c.scope = "row";
+          c.textContent = t;
+          tr.append(c);
+        });
+        if (!i) tr.className = "me";
+        return tr;
+      }),
+    );
+  }
+  function drawWorks() {
+    const [c, w, h] = fit(works),
+      { s, limits, money: m, proofs } = K.out,
+      n = limits.length,
+      step = w / n,
+      x = i => i * step,
+      goal = 44,
+      zero = Math.round(h * 0.46),
+      Y = sky(goal, zero - 8, Math.log(0.1));
+    let deep = 0;
+    for (let i = 0; i < n; i++) deep = Math.max(deep, s.loss[s.first + i], Math.min(limits[i].var99, 0.12));
+    terrain(c, w, h, {
+      a: 0,
+      b: n - 1,
+      x,
+      step,
+      top: zero,
+      unit: (h - zero) / (deep * 1.15),
+      loss: i => s.loss[s.first + i],
+      limit: i => limits[i].var99,
+    });
+    let from = 0;
+    for (const end of [...proofs, n - 1]) {
+      const pts = [[x(from), Y(0)]];
+      for (let i = from; i <= end; i++) pts.push([x(i) + step, Y(m[i])]);
+      money(c, pts, C.ml, 2);
+      if (proofs.includes(end)) {
+        c.fillStyle = C.ml;
+        c.fillRect(x(end) + step - 1, goal, 2, zero - goal);
+      }
+      from = end + 1;
+    }
+    heights(c, w, Y, [20, 1], C.sky);
+    for (const end of proofs) dot(c, x(end) + step, goal, C.ml, 6);
+    c.font = font(12.5);
+    c.fillStyle = C.mist;
+    c.textBaseline = "bottom";
+    c.textAlign = "left";
+    let seen = 0,
+      year = "";
+    for (let i = 0; i < n; i++) {
+      const y = nice(s.days[s.first + i], { year: "numeric" });
+      if (y !== year) {
+        year = y;
+        if (x(i) >= seen) {
+          c.fillText(y, Math.max(gutter(w), x(i) + 4), h - 7);
+          seen = x(i) + 56;
+        }
+      }
+    }
+  }
+  works.addEventListener("pointermove", e => {
+    if (!K.out) return; // not calculated yet
+    const { s, limits, money: m } = K.out,
+      i = clamp(Math.floor((e.offsetX / works.clientWidth) * limits.length), 0, limits.length - 1),
+      l = s.loss[s.first + i];
+    tipAt(el("worktip"), e.offsetX, e.offsetY, nice(s.days[s.first + i]), [
+      `${l > 0 ? "Lost" : "Gained"} ${cr(Math.abs(l))}. Limit ${cr(limits[i].var99)}`,
+      `The AI has ${rs(m[i])}`,
+    ]);
+  });
+  works.addEventListener("pointerleave", () => {
+    el("worktip").hidden = true;
+  });
+  let late = 0;
+  for (const id of ["memory", "margin"])
+    el(id).oninput = () => {
+      cancelAnimationFrame(late);
+      late = requestAnimationFrame(work);
+    };
+  const kind = pills(
+    "kinds",
+    [
+      ["mine", "My own"],
+      ["hs", "Historical simulation"],
+      ["ewma", "RiskMetrics"],
+      ["flat", "Always the same"],
+    ],
+    k => {
+      K.kind = k;
+      K.own = null;
+      el("margin").value = k === "flat" ? -10 : 0;
+      work();
+    },
+  );
+  kind("mine");
+  for (const b of Object.keys(IND.r)) el("book").add(new Option(b, b, false, b === K.book));
+  el("book").onchange = () => {
+    K.own = null;
+    K.book = el("book").value;
+    work();
+  };
+
+  /* ---- your own data ---- */
+  function read(text) {
+    const rows = text
+      .trim()
+      .split(/\r?\n/)
+      .map(l => l.split(/[,;\t]/).map(v => v.trim()))
+      .filter(r => r.length >= 3 && Number.isFinite(parseFloat(r[1])));
+    if (rows.length < 300) return `I found ${many(rows.length, "day")}. The AI needs at least 300.`;
+    const day = rows.map(r => (Date.parse(r[0]) - day0) / 864e5),
+      num = j => rows.map(r => parseFloat(r[j]));
+    if (day.some(d => !Number.isFinite(d))) return "I can’t read some of the dates. Please use 2024-01-31.";
+    if (day.some((d, i) => i && d <= day[i - 1])) return "The dates must go forward, one line per day.";
+    const r = num(1),
+      v = num(2),
+      lo = num(3),
+      es = num(4),
+      full = lo.every(Number.isFinite) && es.every(Number.isFinite),
+      first = 60;
+    const limits = v.slice(first).map((x, i) => ({
+      var99: x / 100,
+      ...(full ? { var975: lo[first + i] / 100, es975: es[first + i] / 100 } : {}),
+    }));
+    if (limits.some(l => !(l.var99 > 0))) return "Every 99% VaR must be a positive number.";
+    if (full && limits.some(l => !(l.es975 > l.var975 && l.var975 > 0)))
+      return "The 97.5% ES must be larger than the 97.5% VaR.";
+    const ret = r.map(x => x / 100);
+    return {
+      r: ret,
+      loss: ret.map(x => -x),
+      days: day,
+      first,
+      limits,
+      full,
+      belief: Inspector.believe(ret, NETLIST, t => netOf(day[t])),
+    };
+  }
+  el("check").onclick = () => {
+    const got = read(el("csv").value);
+    if (typeof got === "string") return void (el("ownsay").textContent = got);
+    K.own = got;
+    work();
+    for (const b of el("kinds").children) b.setAttribute("aria-pressed", "false");
+    el("ownsay").textContent =
+      `Checked ${got.limits.length} days, after 60 days of history${got.full ? "" : ". Without the 97.5% numbers the AI can only bet on breaks"}. The result is above.`;
+    works.scrollIntoView({ block: "center" });
+  };
+  el("file").onchange = async e => {
+    const f = e.target.files[0];
+    if (f) {
+      el("csv").value = await f.text();
+      el("check").click();
+    }
+  };
+
+  /* ---- start ---- */
+  for (const a of document.querySelectorAll('a[href^="#"]'))
+    a.onclick = e => {
+      e.preventDefault(); // plain #links would leave the page when it is embedded
+      document.querySelector(a.getAttribute("href")).scrollIntoView();
+    };
+  let wide = 0;
+  function redraw() {
+    if (mode === "idle") idle();
+    if (mode === "play") drawGame();
+    if (mode === "done") drawResult();
+    if (innerWidth !== wide) {
+      wide = innerWidth;
+      drawCrowd(0, W.at || 1);
+    }
+    drawWall();
+    drawCodes();
+    drawPurse();
+    if (K.out) drawWorks();
+  }
+  openRoom();
+  setOften(0.02);
+  suspect("hs");
+  chosen(true);
+  const sized = new ResizeObserver(redraw);
+  sized.observe(document.body);
+  document.fonts.ready.then(redraw);
+  animate(2000, p => {
+    shown = p * p * (3 - 2 * p);
+    if (mode === "idle") idle();
+  });
+
+  // The crowd and the workshop wait until they are nearly in view.
+  const once = (id, run) => {
+    const o = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          o.disconnect();
+          run();
+        }
+      },
+      { rootMargin: "120px" },
+    );
+    o.observe(el(id));
+  };
+  once("crowd", () => deal());
+  once("works", work);
 }

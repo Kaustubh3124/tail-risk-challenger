@@ -10,7 +10,7 @@ There are three tickets, all priced by the model itself:
 
 If the model is right every ticket is worth what it costs. Then no way of betting makes money on average, and
 the chance of ever turning Rs 1 into Rs 20 is at most 1 in 20, however long you play (Ville's inequality).
-So Rs 20 is proof, at the usual 5% level, that the model is wrong. The proofs are in docs/paper.pdf.
+So Rs 20 is proof, at the usual 5% level, that the model is wrong. The proofs are in docs/paper/paper.pdf.
 """
 from __future__ import annotations
 

@@ -9,7 +9,7 @@ import streamlit as st
 
 ROOT = Path(__file__).parent
 
-st.set_page_config(page_title="Tail-risk challenger", page_icon=str(ROOT / "web" / "icon.png"), layout="wide")
+st.set_page_config(page_title="Prove the bank’s model wrong", page_icon=str(ROOT / "web" / "icon.png"), layout="wide")
 st.html("""<style>
 [data-testid=stHeader] {display: none}
 [data-testid=stIFrame] {position: fixed; inset: 0; z-index: 1; width: 100vw; height: 100vh; height: 100dvh; border: 0}

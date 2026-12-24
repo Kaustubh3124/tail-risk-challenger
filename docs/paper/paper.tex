@@ -1,0 +1,265 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,amsthm,booktabs,graphicx,xcolor,caption}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\captionsetup{font=small,labelfont=bf}
+\newtheorem{prop}{Proposition}
+\newtheorem{cor}{Corollary}
+\newcommand{\rs}{Rs\,}
+\newcommand{\E}{\mathbb{E}}
+\renewcommand{\P}{\mathbb{P}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\kl}{\mathrm{kl}}
+\input{numbers}
+\title{How fast can a wrong risk model be caught?}
+\author{Kaustubh\\[2pt]\small\url{https://github.com/Kaustubh3124/tail-risk-challenger}}
+\date{Working paper, December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}\noindent
+The true risk of a portfolio is never observed, not even afterwards. So how would a bank know that its risk model is
+wrong, and how soon could anyone know? I let an \emph{inspector} bet against the model at the model's own prices: if the
+model is right, the inspector will almost never turn \rs1 into \rs20. I show how fast any test can possibly work, and why
+counting limit breaks is so slow. I then train one small neural network on many markets and use it as the inspector. In
+simulated markets it gathers \LabAiHsStorms{} and \LabAiHsRegimes{} of all the evidence that exists against historical simulation. On \WMarkets{}
+real markets between 1990 and 2026, which I had not used before, it proves historical simulation wrong once every \WHsAi{}
+years. Basel's red zone needs \WHsRed{}. Finally I let five models bet against each other. The limit they agree on is the
+hardest to prove wrong: once every \WRoomAi{} market-years, against \WGjrAi{} for the best conventional model.
+\end{abstract}
+
+\section{The problem}
+
+A bank's risk model says every evening: ``there is a 1\% chance of losing more than this tomorrow''. The next day brings one
+loss, not the 1\%. Whether the number was right cannot be seen.
+
+Regulators therefore count. Over 250 days a correct 99\% limit breaks 2.5 times on average, and from 10 breaks on the
+model is in Basel's red zone. This is slow for a simple reason: breaks are rare, and most of them would have happened
+under a correct model too. A model whose limit breaks twice as often as it should still has only a \RedTwo{} chance of
+reaching 10 breaks in a year. The most common model in banks, historical simulation,\footnote{73\% of the
+banks that disclosed their method, in the working-paper version of P\'erignon and Smith (2010).} has a worse problem. Its
+breaks can be about right in number but come in clusters, exactly when they hurt. Escanciano and Pei (2012) show that the
+standard count can never detect this, however long one waits.
+
+This paper asks three questions. How fast can a wrong model be caught at best? How close can a real inspector get? And is
+there a limit that is hard to prove wrong?
+
+\section{Betting against a model}
+
+On day $t$ the model reports a 97.5\% VaR $v_t$, a 99\% VaR $u_t$ and a 97.5\% Expected Shortfall $e_t$, all known the evening
+before the loss $L_t$. A model that believes its own numbers should be willing to sell three tickets for \rs1 each:
+\[
+E^1_t=\frac{\mathbf 1\{L_t>u_t\}}{0.01},\qquad E^2_t=\frac{\mathbf 1\{L_t>v_t\}}{0.025},\qquad
+E^3_t=\frac{(L_t-v_t)^+}{0.025\,(e_t-v_t)} .
+\]
+The first two pay when a limit breaks. The third is crash insurance: it pays by how far the loss goes beyond the limit. If
+the model is right, each ticket pays \rs1 on average. For the third this is the definition of Expected Shortfall, and the
+ticket is the e-statistic of Wang, Wang and Ziegel. The claim under test is
+\[
+H_0:\quad \E[E^j_t\mid\F_{t-1}]\le 1\quad\text{for } j=1,2,3 \text{ and every day } t,
+\]
+that is, \emph{no ticket is ever sold too cheaply}. A model that is more careful than necessary also satisfies it.
+
+The inspector starts with $M_0=1$. Each evening it puts a share $s^j_t\ge0$ of its money on ticket $j$, with
+$\sum_j s^j_t\le1$, and keeps the rest:
+\[
+M_t=M_{t-1}\Bigl(1+\sum_j s^j_t\,(E^j_t-1)\Bigr).
+\]
+The shares may depend on anything known by then: past losses, the model's numbers, a neural network.
+
+\begin{prop}[Ville, 1939]\label{ville}
+If $H_0$ holds, $\P(\sup_t M_t\ge 1/\alpha)\le\alpha$, whatever the shares are.
+\end{prop}
+\begin{proof}
+Under $H_0$ the money falls or stays level on average, so $\E[M_{\tau\wedge n}]\le1$ for the first day $\tau$ on which
+$M_t\ge1/\alpha$ and every $n$. Hence $1\ge\E[M_{\tau\wedge n}]\ge\P(\tau\le n)/\alpha$. Let $n\to\infty$.
+\end{proof}
+
+So \rs20 is proof at the 5\% level. The inspector may look every day and stop whenever it likes. A test with a fixed sample
+size cannot do that: Kupiec's test, repeated every evening for ten years, accuses \LabKupFalse{} of right models in the
+simulations of Section~\ref{lab}.
+
+After a proof the inspector starts again with \rs1. Reaching \rs20 for the $k$-th time then has probability at most $\alpha^k$, so
+a right model is accused at most $\alpha/(1-\alpha)=0.053$ times on average, \emph{over its whole life}. This makes the
+number of proofs a useful score.
+
+\section{The speed limit}\label{limit}
+
+Let $Q$ be the truth, and let
+\[
+D_t=\max_{s}\;\E_Q\Bigl[\ln\Bigl(1+\sum_j s^j(E^j_t-1)\Bigr)\,\Big|\,\F_{t-1}\Bigr]\ \ge 0
+\]
+be the fastest growth that anyone who knows the truth could expect from day $t$. Call it the \emph{evidence} of that day,
+in nats.
+
+\begin{prop}[No test is faster]\label{speed}
+Take any test of $H_0$, based on betting or not, that accuses a right model with probability at most $\alpha$ over its whole life.
+Let $\tau$ be the day on which it accuses the model, and suppose that under the truth this happens for certain. Then
+\[
+\E_Q\Bigl[\sum_{t\le\tau}D_t\Bigr]\ \ge\ \ln(1/\alpha).
+\]
+\end{prop}
+\begin{proof}
+Let $b_t$ be the best split of the money on day $t$, with cash as ticket $0$ (so $E^0_t=1$), and $X_t=\sum_{j\ge0}b^j_tE^j_t$. Then
+$D_t=\E_Q[\ln X_t\mid\F_{t-1}]$. The first-order conditions of this concave problem are
+\begin{equation}\label{kkt}
+\E_Q\bigl[E^j_t/X_t\mid\F_{t-1}\bigr]\le1\qquad\text{for every } j\ge0 .
+\end{equation}
+Now build a world $P$ in which the model is right. On day $t$ give every outcome its true probability times $1/X_t$. By
+(\ref{kkt}) with $j=0$ these add up to at most one; put what is missing on a day without a loss, where no ticket pays. By
+(\ref{kkt}) with $j\ge1$ every ticket is worth at most \rs1 in $P$, so $H_0$ holds there and the test may
+accuse with probability at most $\alpha$. On the days up to $\tau$ the probabilities of $P$ are at least $1/M^*_\tau$ times those of $Q$, where
+$M^*_\tau=\prod_{t\le\tau}X_t$. By Jensen's inequality
+\[
+\alpha\ \ge\ P(\tau<\infty)\ \ge\ \E_Q[1/M^*_\tau]\ \ge\ \exp\bigl(-\E_Q[\ln M^*_\tau]\bigr),
+\]
+and $\E_Q[\ln M^*_\tau]=\E_Q[\sum_{t\le\tau}D_t]$ by Wald's identity (if the right-hand side is infinite there is nothing to
+show).\footnote{Wald's identity for the martingale $\ln M^*_t-\sum_{s\le t}D_s$ needs $\E_Q[\tau]<\infty$ and daily changes of bounded
+size on average. Both hold in the settings used here.}
+\end{proof}
+
+At the 5\% level every test needs $\ln 20=3.0$ nats on average. If the days are alike and each is worth $D$ nats, no test can
+be faster than $3.0/D$ days on average. The bettor who knows the truth gains exactly $D_t$ per day, so it reaches \rs20 after
+3.0 nats plus the overshoot of the last win. The limit can be reached, and the best test is a bet. The idea goes back
+to Wald (1945) and Kelly (1956); condition (\ref{kkt}) is the ``numeraire'' property of Larsson, Ramdas and Ruf (2025).
+
+\paragraph{Why counting is slow.} Look at the first ticket alone and let $q_t$ be the true chance of a break on day $t$. With
+$p=1\%$ and $q_t\ge p$, $D_t=\kl(q_t\,\|\,p)=q_t\ln\frac{q_t}{p}+(1-q_t)\ln\frac{1-q_t}{1-p}$.
+
+\begin{prop}[How often, and when]\label{when}
+Let $\bar q$ be the average of $q_1,\dots,q_T$. Then
+\[
+\frac1T\sum_{t}\kl(q_t\,\|\,p)\;=\;\underbrace{\kl(\bar q\,\|\,p)}_{\text{how often}}\;+\;
+\underbrace{\frac1T\sum_{t}\kl(q_t\,\|\,\bar q)}_{\text{when}} .
+\]
+\end{prop}
+\begin{proof}
+Add and subtract $q_t\ln\bar q+(1-q_t)\ln(1-\bar q)$ in each term. The part that contains $\bar q$ and $p$ is linear in $q_t$, so
+it averages to $\kl(\bar q\,\|\,p)$.
+\end{proof}
+
+A test that only counts breaks can use the first term at most. If the limit breaks on \emph{two} days in a hundred instead of
+one, counting needs at least \CountTwo{} years on average. At 1.5\% it needs \CountOneHalf{} years. The second term is the information
+that today's news holds about tomorrow's break. It can be large even when $\bar q=p$, that is, when the count is exactly
+right. The third ticket adds a further source: how deep.
+
+\section{The inspector}
+
+The best split needs the truth, which nobody has. The inspector replaces it with a belief about tomorrow's loss and
+bets as if the belief were true.
+
+\paragraph{The belief.} One market breaks a 99\% limit two or three times a year. That is far too little to learn from, so the
+inspector learns from all markets at once and arrives trained. A network with \NetSize{} hidden units sees \NetInputs{} numbers about
+a market's own past returns: volatility over six horizons relative to one another, the share of it that came from
+falls, recent trends, the last return, and how heavy the tails have been. Every input is free of scale, so a
+currency and a share index look alike. The output is the size of tomorrow's losses and of tomorrow's gains, fitted by
+maximum likelihood with a Student~$t$ shape. The tail itself is counted, not fitted: how often did past losses in all markets exceed
+2, 3 or 4 times the predicted size? That volatility follows nearly the same law in every market was shown for shares by
+Rosenbaum and Zhang (2022).
+
+\paragraph{The bet.} Given the belief, the best split is a small concave problem. Cover's (1984) algorithm solves it for all markets and
+days at once, and (\ref{kkt}) gives a certificate of how far from the best it can be.
+
+\paragraph{The safety net.} Only half of the money follows the network. The other half follows GREM, the published rule of Wang, Wang and
+Ziegel, which picks its stakes from the past record alone. If the network is fooled, the inspector still has half of what the
+published rule makes. The proof of Proposition~\ref{ville} does not care how the money is split.
+
+\section{A laboratory where the truth is known}\label{lab}
+
+How close is the inspector to the speed limit? That can only be measured where the truth is known. I simulate two worlds. In
+\emph{storms} volatility feeds on itself (GJR-GARCH, parameters close to those of the Nifty 50). In \emph{regimes} calm periods and
+crises alternate, and nobody is told which one it is. The network was trained on real markets before 1990 and has never seen a
+simulated day.
+
+\begin{table}[h]\centering\small
+\caption{Evidence against each model, in nats per year of 250 days. 3.0 nats make one proof. The limit is what an inspector who knows the truth gathers. The last three columns are the share of simulated markets in which the model is accused within ten years.}\label{tab:lab}
+\begin{tabular}{llrrrrrrrr}\toprule
+&&&\multicolumn{3}{c}{evidence per year}&&\multicolumn{3}{c}{accused in 10 years}\\\cmidrule(lr){4-6}\cmidrule(lr){8-10}
+World&Model&breaks&counting&AI&limit&AI / limit&AI&red zone&Kupiec daily\\\midrule
+\LabTable
+\bottomrule\end{tabular}
+\end{table}
+
+\LabText
+
+\section{Real markets, 1990 to 2026}\label{world}
+
+\paragraph{Design and test.} I built everything on data up to 1989 and on Indian portfolios in 2020 and 2021. I then fixed the
+hypotheses and the code, published them, and only then ran the inspectors on \WMarkets{} markets from 1990 to 2026: currencies, share
+indices, gold, oil and gas. The network is retrained every three years on earlier days only. The protocol is in the repository
+(\texttt{docs/protocol\_2.md}, commit \texttt{7f6cbec}).
+
+\begin{table}[h]\centering\small
+\caption{Market-years needed per proof, \WYears{} market-years in \WMarkets{} markets. Longer means harder to prove wrong. A right model would be proved wrong at most 0.053 times per market in total, or \RightProofs{} times in this whole table column.}\label{tab:world}
+\begin{tabular}{lrrrrr}\toprule
+Model&AI&volatility&published rule&counting&red zone\\\midrule
+\WorldTable
+\bottomrule\end{tabular}
+\end{table}
+
+\WorldText
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{survival.pdf}
+\caption{Share of models still unproven after so many years with the AI inspector (left: against each model; right: different inspectors against historical simulation). Every start is counted, including those after a proof.}\label{fig:survival}
+\end{figure}
+
+\section{A limit that is hard to prove wrong}\label{room}
+
+If betting finds out who is wrong, it can also be used to build a limit. Put $N$ models in a room with \rs1 each. Each has its own
+curve of how likely every loss is. The room's limit is the loss that its members, weighted by their money, think has
+a 1\% chance of being passed. Then they bet with each other on whether it breaks, each according to its own belief.
+
+\begin{prop}[Nobody inside gets rich]\label{bound}
+However markets behave, no member can turn \rs1 into more than \rs$N$ by betting its beliefs against the room's limit.
+\end{prop}
+\begin{proof}
+Let member $i$ hold the share $w_i$ of the money and give a break the chance $p_i$. The limit is set so that $\sum_iw_ip_i=p$. Member $i$
+puts the share $p_i$ of its money on a break, which pays $1/p$, and $1-p_i$ on no break, which pays $1/(1-p)$. After a break the room holds
+$\sum_iw_ip_i/p=1$ times what it held before, and after a quiet day $\sum_iw_i(1-p_i)/(1-p)=1$ times. So the money in the room is always
+\rs$N$, and nobody can own more than all of it.
+\end{proof}
+
+With five members, no member can reach \rs20 this way. Nothing is assumed about markets: not that they are random, not that
+they will be like the past. That the price in such a market is the wealth-weighted average belief, and that it competes with the best
+member, is known from Beygelzimer, Langford and Pennock (2012). Dzhamtyrova and Kalnishkan combine VaR models with a
+related online-learning algorithm.
+
+\RoomText
+
+\section{India, 2022 to 2026}
+
+\IndiaText
+
+\section{What this does not show}
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt]
+\item On real data the truth is unknown, so the evidence that the inspector finds is a lower bound. A better inspector could only find more.
+\item A proof says that the model is wrong, not that it is useless, nor how much money the error costs. With enough years every model is wrong.
+\item The share indices and gold end in 2015, because that is where the public source ends. The currencies, oil and gas run to December 2026.
+\item Markets fall together. Confidence intervals redraw whole years, but there are only \WCalendar{} of them.
+\item \DataFixText
+\item The pieces are known: betting tests, Kelly's rule, e-backtesting, prediction markets, universal volatility models. Antonov et al.\ (2026) also bet
+on forecasts with the help of features. What I add is to put them together for bank risk models, to measure the distance to the speed limit, and to
+test the result on data that was not used to build it. I searched for earlier work with the same combination and did not find any, but the search was not exhaustive.
+\end{itemize}
+
+\begin{thebibliography}{99}\small\setlength{\itemsep}{1pt}
+\bibitem{} Antonov, Mukherjee, Pibernik and Choe (2026). Bet on Features: Anytime-Valid and Feature-Aware Auditing of Conditional Quantile Forecasters. arXiv:2607.11653.
+\bibitem{} Basel Committee on Banking Supervision. \emph{MAR32: Internal models approach: backtesting and P\&L attribution test requirements}.
+\bibitem{} Beygelzimer, Langford and Pennock (2012). Learning Performance of Prediction Markets with Kelly Bettors. arXiv:1201.6655.
+\bibitem{} Cover (1984). An algorithm for maximizing expected log investment return. \emph{IEEE Transactions on Information Theory} 30(2), 369--373.
+\bibitem{} Dzhamtyrova and Kalnishkan. Prediction with expert advice for value at risk. Royal Holloway, University of London.
+\bibitem{} Escanciano and Pei (2012). Pitfalls in backtesting Historical Simulation VaR models. \emph{Journal of Banking \& Finance} 36(8), 2233--2244.
+\bibitem{} Fissler and Ziegel (2016). Higher order elicitability and Osband's principle. \emph{Annals of Statistics} 44(4), 1680--1707.
+\bibitem{} Kelly (1956). A new interpretation of information rate. \emph{Bell System Technical Journal} 35(4), 917--926.
+\bibitem{} Kupiec (1995). Techniques for verifying the accuracy of risk measurement models. \emph{Journal of Derivatives} 3(2), 73--84.
+\bibitem{} Larsson, Ramdas and Ruf (2025). The numeraire e-variable and reverse information projection. \emph{Annals of Statistics} 53(3), 1015--1043.
+\bibitem{} P\'erignon and Smith (2010). The level and quality of Value-at-Risk disclosure by commercial banks. \emph{Journal of Banking \& Finance} 34(2), 362--377.
+\bibitem{} Rosenbaum and Zhang (2022). On the universality of the volatility formation process: when machine learning and rough volatility agree. arXiv:2206.14114.
+\bibitem{} Ville (1939). \emph{\'Etude critique de la notion de collectif}. Gauthier-Villars.
+\bibitem{} Wald (1945). Sequential tests of statistical hypotheses. \emph{Annals of Mathematical Statistics} 16(2), 117--186.
+\bibitem{} Wang, Wang and Ziegel. E-backtesting. \emph{Management Science}, doi:10.1287/mnsc.2023.01659.
+\end{thebibliography}
+\end{document}

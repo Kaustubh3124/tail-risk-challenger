@@ -1,4 +1,4 @@
-// The scoring used on the page. Same formulas as src/tailrisk/backtest.py; tests/test_page.py
+// The scoring used on the page. Same formulas as src/tailrisk/backtest.py; tests/test_first_page.py
 // runs both and checks that they agree.
 const Score = {
   // Points for one day: 1% of the limit, plus the part of the loss beyond it. Lower is better.

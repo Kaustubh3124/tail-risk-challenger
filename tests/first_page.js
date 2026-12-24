@@ -1,4 +1,4 @@
-// Used by test_page.py: opens the page on a desktop and a phone screen and prints what it shows.
+// Used by test_first_page.py: opens the page on a desktop and a phone screen and prints what it shows.
 const {chromium} = require("playwright");
 const text = (p, id) => p.textContent("#" + id);
 

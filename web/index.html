@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tail-risk challenger</title>
-<meta name="description" content="Set loss limits through a year of real market days and see if you can beat a standard risk model and a machine learning one.">
-<meta property="og:title" content="Can you beat the risk model?">
-<meta property="og:description" content="Set loss limits through a year of real market days, then decide whether a machine learning model should replace the standard one.">
+<title>Prove the bank’s model wrong</title>
+<meta name="description" content="Bet against a bank’s risk model with ₹1. If you reach ₹20, you have proved it wrong. Race an AI inspector through real market days, then see how fast anyone could possibly find out.">
+<meta property="og:title" content="Prove the bank’s model wrong">
+<meta property="og:description" content="Bet against a bank’s risk model with ₹1. If you reach ₹20, you have proved it wrong. Race an AI inspector through real market days.">
 <meta property="og:url" content="https://kaustubh3124.github.io/tail-risk-challenger/">
 <meta property="og:image" content="https://raw.githubusercontent.com/Kaustubh3124/tail-risk-challenger/main/docs/img/page.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -19,162 +19,209 @@
 <body>
 
 <header id="hero" class="hero">
-  <canvas id="tape" role="img" aria-label="Large cap portfolio in the Covid crash. The model's loss limit is about 2 crore in February 2020 and gets deeper through March. On 23 March the portfolio lost 14.5 crore and broke through a limit of 10.1 crore."></canvas>
+  <canvas id="tape" role="img" aria-label="The S&amp;P 500 in autumn 2008. Losses hang from the horizon and break through the model's limit again and again. Above, the AI inspector's rupee grows to 20 rupees by 17 September 2008."></canvas>
 
   <nav aria-label="Page">
     <b>Tail-risk challenger</b>
     <span class="in">
-      <a href="#test">The test</a><a href="#verdict">The verdict</a><a href="#break">Break it</a><a href="#crash">Crashes</a><a href="#how">How it works</a>
+      <a href="#proof">Why ₹20</a><a href="#limit">The speed limit</a><a href="#markets">36 markets</a><a href="#room">The room</a><a href="#build">Build a limit</a>
     </span>
     <span>
-      <a href="https://github.com/Kaustubh3124/tail-risk-challenger/blob/main/docs/validation_report.pdf" target="_blank" rel="noopener">Report</a><a href="https://github.com/Kaustubh3124/tail-risk-challenger" target="_blank" rel="noopener">Code</a>
+      <a href="https://github.com/Kaustubh3124/tail-risk-challenger/blob/main/docs/paper/paper.pdf" target="_blank" rel="noopener">Paper</a><a href="https://github.com/Kaustubh3124/tail-risk-challenger" target="_blank" rel="noopener">Code</a>
     </span>
   </nav>
 
   <div id="pitch" class="pitch">
-    <h1>Can you beat the risk model?</h1>
+    <h1>Prove the bank’s model wrong</h1>
     <div>
-      <p>You run risk for a ₹100 crore portfolio of Indian shares. Each day, set a limit: the most it should lose tomorrow. Too shallow and a bad day breaks through. Too deep and you pay for it daily.</p>
-      <button id="start" class="big">Start the year</button>
-      <small>250 real days in about 45 seconds, against a standard bank-style model and my machine learning one.</small>
+      <p>Every evening a risk model sets a limit and says: only a 1% chance that tomorrow’s loss breaks it. If that is true, a ticket that pays ₹100 when it breaks is worth ₹1. So bet on it. Against a model that is right, you will almost never turn ₹1 into ₹20. <b>Get there, and you have proved it wrong.</b></p>
+      <button id="start" class="big">Start with ₹1</button>
+      <small>Real days on the S&amp;P 500, from March 2007. It takes about 40 seconds, and my AI inspector bets alongside you.</small>
     </div>
   </div>
 
-  <p id="legend" class="legend">Each bar is one day’s loss. The dark ground is the model’s limit. Pink broke through.</p>
-  <p id="spike" class="spike"><b>₹14.5 crore gone in a day</b><br>Covid crash, 23 March 2020</p>
+  <p id="legend" class="legend">Each bar is one day’s loss on the S&amp;P 500. The dark ground is the model’s limit. Pink broke through.</p>
+  <p id="flag" class="flag"><b>17 September 2008</b> The AI’s ₹1 is now ₹20</p>
 
   <div id="hud" class="hud" hidden>
-    <p class="day"><span>Day</span><b id="dayno">1</b><small>of 250</small></p>
-    <ol class="race" aria-label="Points so far">
-      <li><span>You</span><b id="p0">0.0</b><i id="h0"></i></li>
-      <li><span>Standard</span><b id="p1">0.0</b><i id="h1"></i></li>
-      <li><span>ML model</span><b id="p2">0.0</b><i id="h2"></i></li>
-    </ol>
+    <p class="day"><b id="date">1 March 2007</b><span id="where">S&amp;P 500</span></p>
     <p class="ctl"><button id="pause">Pause</button><button id="fast" aria-pressed="false">Faster</button><button id="skip">Skip</button></p>
-    <p class="rule">Points: 1% of every limit, plus every crore that breaks through. Lowest wins.</p>
-  </div>
-  <div id="edge" class="edge" hidden>
-    <span class="grip" aria-hidden="true"><svg width="14" height="22" viewBox="0 0 14 22"><path d="M7 0l6 8H1zM7 22l6-8H1z" fill="currentColor"/></svg></span>
-    <p><b id="mine">₹3.0 crore</b><span id="hint"></span></p>
   </div>
   <p id="pop" class="pop" aria-hidden="true"></p>
+  <div id="bet" class="bet" hidden>
+    <button id="hold"><b id="holdsay">Hold to bet</b></button>
+    <p id="hint"></p>
+  </div>
   <p id="say" class="sr" aria-live="polite"></p>
 </header>
 
 <section id="result" class="result" tabindex="-1" hidden>
   <div class="head">
-    <h2 id="won">You beat both models.</h2>
+    <h2 id="won"></h2>
     <p id="ran"></p>
   </div>
-  <div class="three">
-    <figure><figcaption><span>You <em>Winner</em></span><b id="r0"></b></figcaption><canvas id="c0" role="img"></canvas><p id="n0"></p></figure>
-    <figure><figcaption><span>Standard model <em>Winner</em></span><b id="r1"></b></figcaption><canvas id="c1" role="img"></canvas><p id="n1"></p></figure>
-    <figure><figcaption><span>ML model <em>Winner</em></span><b id="r2"></b></figcaption><canvas id="c2" role="img"></canvas><p id="n2"></p></figure>
-  </div>
+  <div class="stage"><canvas id="replay" role="img"></canvas><p id="replaytip" class="tip" hidden></p></div>
+  <ol id="flags" class="flags"></ol>
   <div class="after">
-    <p id="worst"></p>
-    <p><b>One year proves very little.</b> Never moving from ₹3 crore beats the standard model in {{year_flat}} of one-year stretches, yet over the full test it loses on {{flat_books}} of the 8 portfolios. The ML model beats the standard one in {{year_ml}} of one-year stretches, a coin flip. So the real test runs for almost five years.</p>
-    <p class="row"><button id="again" class="big">Play another year</button><a href="#test" class="big ghost">See the real test</a></p>
+    <p id="lesson"></p>
+    <p class="row"><button id="control" class="big">Now try a model that is right</button><a href="#proof" class="big ghost">Why ₹20 is proof</a></p>
+  </div>
+  <div class="more">
+    <p>Or bet through another piece of history. I picked these because something happens in them, so they are examples and not evidence. <a href="#markets">The evidence is further down.</a></p>
+    <div id="stories" class="pick" role="group" aria-label="Another market"></div>
   </div>
 </section>
 
-<section id="test" class="test">
+<section id="proof" class="proof">
   <div class="head">
-    <h2>Then the models played for almost five years</h2>
+    <h2>If the model is right, almost nobody gets to ₹20</h2>
+    <p>Here 1,000 gamblers bet for ten years, each with their own stake. When the model is right, at most 50 of them reach ₹20 on average. No betting system can change that, and they may stop whenever they like. Jean Ville proved it in 1939.</p>
+  </div>
+  <div class="pickrow">
+    <div><h3 id="lt">How often the limit really breaks</h3><div id="truths" class="pick" role="group" aria-labelledby="lt"></div></div>
+    <button id="deal" class="plain">New gamblers</button>
+  </div>
+  <div class="stage">
+    <canvas id="crowd" role="img" aria-label="Money of 1,000 gamblers over ten years"></canvas>
+    <div class="count" aria-live="polite"><b id="made">0</b><span>of 1,000 reached ₹20</span><p id="madesay"></p></div>
+  </div>
+</section>
+
+<section id="limit" class="limit">
+  <div class="head">
+    <h2>There is a speed limit on finding out</h2>
+    <p>Breaks are rare, so counting them teaches you little. Drag the handle to choose how often the limit really breaks. If breaks come at random, the dark area is out of reach for every test that accuses right models at most 1 time in 20. That includes tests nobody has invented yet.</p>
+  </div>
+  <div class="stage">
+    <div class="wallsay" aria-live="polite"><b id="years"></b><span id="yearsay"></span></div>
+    <canvas id="wall" role="img" aria-label="Shortest possible time to prove a model wrong, by how often its limit really breaks"></canvas>
+    <input id="often" class="sr" type="range" min="1.2" max="5" step="0.1" value="2" aria-label="True chance of a break, in percent">
+  </div>
+  <div class="head second">
+    <h2>A wrong model gives away more than a count</h2>
+    <p>A slow model breaks in storms, and it breaks deep. An inspector who knows <i>when</i> to bet learns far faster than one who counts. I measured how close mine gets to the limit in simulated markets, where the truth is known.</p>
+  </div>
+  <div id="suspects" class="pick" role="group" aria-label="Wrong model"></div>
+  <div class="lab">
     <div>
-      <p>Every dot is one portfolio on one day: 8 portfolios, {{days}} days, January 2022 to October 2026. Losses go down, gains go up. A fair limit breaks about once in 100 days, so about {{expected}} of these {{dots}} dots should end up in the ground.</p>
+      <h3>Years until half of the wrong models are caught</h3>
+      <ol id="race" class="bars"></ol>
+    </div>
+    <div>
+      <h3>Evidence it gives away in a year</h3>
+      <div id="leak" class="leak"></div>
+      <p id="leaksay"></p>
     </div>
   </div>
-  <div id="models" class="pick" role="group" aria-label="Model"></div>
-  <div class="stage">
-    <canvas id="dots" role="img" aria-label="Loss as a multiple of the model's limit, for every portfolio and day. The table below has the totals."></canvas>
-    <div class="count" aria-live="polite"><b id="broke">92</b><span>broke through.<br>About {{expected}} expected.</span><p id="about"></p></div>
-    <p id="dottip" class="tip" hidden></p>
+  <p class="note">{{lab_markets}} simulated markets per model, ten years each, in which volatility comes and goes in storms. I also tested 1,000 models that were right. My AI accused {{false_ai}} of them within ten years. The textbook test (Kupiec), repeated every evening, accused {{false_kupiec}}. The paper has a second kind of market, which jumps between calm and crisis.</p>
+</section>
+
+<section id="markets" class="markets">
+  <div class="head">
+    <h2 id="tally"></h2>
+    <p id="lines" data-right="{{right_proofs}}"></p>
   </div>
+  <div class="pickrow two">
+    <div><h3 id="lm">Model</h3><div id="models" class="pick" role="group" aria-labelledby="lm"></div></div>
+    <div><h3 id="li">Inspector</h3><div id="inspectors" class="pick" role="group" aria-labelledby="li"></div></div>
+  </div>
+  <div class="stage"><canvas id="codes" role="img" aria-label="Dates of all proofs by market. The table below has the totals."></canvas><p id="codetip" class="tip" hidden></p></div>
+  <p id="rate" class="rate" aria-live="polite"></p>
   <details>
     <summary>Show the numbers</summary>
     <div class="scroll"><table>
-      <thead><tr><th>Model</th><th>Limits broken</th><th>Share of days (1% is right)</th><th>Coverage test passed</th><th>Loss-size test passed</th><th>Basel capital, share of portfolio</th></tr></thead>
+      <thead><tr><th>Market-years per proof</th><th>AI</th><th>Volatility</th><th>Published rule</th><th>Counting</th><th>Basel’s red zone</th></tr></thead>
       <tbody>{{table}}</tbody>
     </table></div>
+    <p>{{market_years}} market-years: 22 currencies, 11 share indices, gold, oil and gas. The volatility inspector bets like the AI but uses GJR-GARCH instead of a network. The published rule is GREM, from <i>E-backtesting</i> by Wang, Wang and Ziegel.</p>
   </details>
 </section>
 
-<section id="verdict" class="verdict">
-  <div>
-    <h2>The ML model passed every test I set. <span>Would you sign it off?</span></h2>
-    <p>I fixed these four rules before scoring any model on these years. The ML model replaces the standard one only if it passes them all.</p>
+<section id="room" class="room">
+  <div class="head">
+    <h2>Now you are the market</h2>
+    <p>Five models get ₹1 each. Every evening they agree on a limit: the loss that they give a 1% chance, weighted by their money. Then they bet against each other on whether it breaks. You decide what happens next day. <b>Try to make one of them rich.</b></p>
   </div>
-  <ol>
-    <li><b>Better forecasts than the standard model</b><span>Diebold-Mariano t = {{t}}, needed 1.64</span></li>
-    <li><b>Limits break about 1 day in 100</b><span>Kupiec test: {{kupiec}} of 8 portfolios pass, needed 7</span></li>
-    <li><b>Never in Basel’s red zone</b><span>Worst 250 days: {{worst250}} breaks. Red starts at 10</span></li>
-    <li><b>Losses beyond the limit are the size it said</b><span>Acerbi-Szekely test: {{es}} of 8 portfolios pass, needed 7</span></li>
-  </ol>
-  <div class="vote">
-    <button id="yes" aria-pressed="false">Approve it</button>
-    <button id="no" aria-pressed="false">Keep the standard model</button>
-    <p id="reply" aria-live="polite">Decide first. Then see what happened when I tried to break it.</p>
+  <div class="stage"><canvas id="purse" role="img" aria-label="Money of the five models"></canvas></div>
+  <div class="ctl deck">
+    <button id="crack" class="hit">Break the limit</button><button id="quiet">Quiet day</button><button id="quiets">20 quiet days</button><button id="real">What really happened</button><button id="fresh">Start again</button>
+  </div>
+  <div class="after">
+    <p id="rich" aria-live="polite"></p>
+    <p>The money in the room is always ₹5, so nobody inside can ever reach ₹20 and prove the limit wrong. That holds whatever markets do. An inspector from outside can still win, but it is hard: on the 36 real markets my AI proved this shared limit wrong {{room_proofs}} times, against {{gjr_proofs}} for the best conventional model and {{hs_proofs}} for historical simulation, which most banks use.</p>
   </div>
 </section>
 
-<section id="break" class="break">
+<section id="build" class="build">
   <div class="head">
-    <h2>Take away {{k}} days out of {{days}} and the win is gone</h2>
-    <p>The hill is the ML model’s lead over the standard one, adding up day by day. The big number is its t-statistic. Each switch is a fair question about it, and any one of them knocks it below the pass mark.</p>
-  </div>
-  <div class="tools">
-    <div class="switches">
-      <div class="sw"><button id="drop" aria-pressed="false"><b>Remove its best days</b><span>Is it skill, or a few lucky days?</span></button>
-        <p class="step"><button id="less" aria-label="Remove fewer days">−</button><output id="kout">{{k}}</output><button id="more" aria-label="Remove more days">+</button></p></div>
-      <div class="sw"><button id="late" aria-pressed="false"><b>Count only from 2024</b><span>{{share}} of the lead was built in 2022 and 2023.</span></button></div>
-      <div class="sw"><button id="real" aria-pressed="false"><b>Face the standard model as banks would run it</b><span>My rule gave both models the same daily correction. It turned out to hurt the standard one.</span></button></div>
-    </div>
-    <div class="meter" aria-live="polite">
-      <p><b id="tval">{{t}}</b><span id="tsay">Better than luck</span></p>
-      <div class="bar"><i id="tbar"></i><s></s></div>
-      <small><span>0</span><span class="mark">Pass mark 1.64</span></small>
-    </div>
-  </div>
-  <div class="stage"><canvas id="hill" role="img" aria-label="Running total of the ML model's lead over the standard model"></canvas><p id="hilltip" class="tip" hidden></p></div>
-  <div class="call">
-    <p><b>My call: keep the standard model, and run the ML model beside it for another 250 trading days.</b></p>
-    <p>The ML model also needs slightly more capital: {{cap_ml}}% of the portfolio against {{cap_std}}%. And on the game’s score, the two are level over the full test.</p>
-  </div>
-</section>
-
-<section id="crash" class="crash">
-  <div class="head">
-    <h2>Models dig after the shock, not before it</h2>
-    <p id="crashsay" aria-live="polite"></p>
+    <h2>Build a limit that survives the AI</h2>
+    <p>Real returns of eight Indian portfolios, January 2022 to October 2026, worth ₹100 crore each. Shape your own risk model, and the AI bets against it on all {{days}} days, right here in your browser. The room survived on all eight. Can you, with a shallower limit?</p>
   </div>
   <div class="pickrow">
-    <div id="events" class="pick" role="group" aria-label="Crash"></div>
-    <label>Portfolio <select id="book"></select></label>
+    <div id="kinds" class="pick" role="group" aria-label="Your model"></div>
+    <label id="booklabel">Portfolio <select id="book"></select></label>
   </div>
-  <div class="stage"><canvas id="replay" role="img" aria-label="Daily losses with both models' limits around the chosen crash"></canvas><p id="replaytip" class="tip" hidden></p></div>
-  <p class="key"><span class="k1">Standard model’s limit</span><span class="k2">ML model’s limit</span><span class="k3">Loss</span><span class="k4">Broke through the standard limit</span></p>
+  <div class="dials">
+    <label id="d1"><span>Memory <output id="o1"></output></span><input id="memory" type="range" min="0" max="100" value="92"><small><span>reacts fast</span><span>reacts slowly</span></small></label>
+    <label id="d2"><span>Safety margin <output id="o2"></output></span><input id="margin" type="range" min="-30" max="60" value="0"><small><span>shallow, cheap</span><span>deep, expensive</span></small></label>
+  </div>
+  <div class="stage"><canvas id="works" role="img"></canvas><p id="worktip" class="tip" hidden></p></div>
+  <div class="verdict">
+    <p class="big2" aria-live="polite"><b id="caught">0</b><span id="caughtsay"></span></p>
+    <table id="board"><thead><tr><th>On this portfolio</th><th>Proofs</th><th>Average limit</th></tr></thead><tbody></tbody></table>
+  </div>
+  <details id="own">
+    <summary>Check your own model</summary>
+    <div class="own">
+      <p>One line per day: date, return, 99% VaR, and if you have them the 97.5% VaR and the 97.5% ES. All in percent, losses negative, limits positive. At least 300 days. Your numbers stay on your device.</p>
+      <textarea id="csv" rows="6" spellcheck="false" aria-label="Your data" placeholder="2024-01-01,0.42,2.10,1.75,2.30&#10;2024-01-02,-1.13,2.08,1.74,2.29"></textarea>
+      <p class="row"><button id="check" class="plain">Check this model</button><label class="plain file">Open a file<input id="file" type="file" accept=".csv,.txt" class="sr"></label></p>
+      <p id="ownsay" aria-live="polite"></p>
+    </div>
+  </details>
+</section>
+
+<section id="claims" class="claims">
+  <div class="head">
+    <h2>What I predicted before looking</h2>
+    <p>I built everything on data up to 1989 and on India in 2020 and 2021. Then I wrote down five predictions, published them with the code, and only then ran the test years.</p>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>Prediction</th><th>What happened</th><th>Range (90%)</th></tr></thead>
+    <tbody>{{claims}}</tbody>
+  </table></div>
+  <div class="falls">
+    <h3>Where it falls short</h3>
+    <ul>
+      <li><b>The effects shrank.</b> On the design years they were {{shrink}} times as large. That is what happens when you choose the best of many versions, and why I needed untouched data.</li>
+      <li><b>The AI is overconfident against good models.</b> Against GJR-FHS it expected {{expected}} nats of evidence a year and got {{got}}. This is why half of its money follows the published rule.</li>
+      <li><b>A plain mistake needs no AI.</b> If every limit is simply 15% too low, there is no timing to exploit. In the simulated markets my AI alone then picks up {{low_ai}} nats a year. A perfect count would get {{low_count}}.</li>
+      <li><b>One data error.</b> Venezuela cut six zeros off its currency in 2021, which my data showed as a gain of 99 million percent. I fixed it and ran the study again. Both sets of results are in the protocol.</li>
+      <li><b>The data has gaps.</b> The share indices and gold end in 2015, because their public source does. India was used once before, in my first study.</li>
+    </ul>
+  </div>
 </section>
 
 <section id="how" class="how">
   <h2>How it works</h2>
   <div class="cols">
-    <div><h3>The standard model</h3><p>GJR-GARCH tracks volatility, which jumps more after falls than after gains. The size of the worst losses then comes from the portfolio’s own past surprises. This is called filtered historical simulation.</p></div>
-    <div><h3>The ML model</h3><p>Gradient boosting learns how much deeper the limit should go when conditions change. The signals it leans on most are the market’s last five days and whether volatility is above its six-month level. A small daily correction then follows its mistakes.</p></div>
-    <div><h3>No peeking</h3><p>Every forecast uses only what was known the day before. The ML model learned from 40 random portfolios and never trained on the eight it is tested on. One of my tests deletes the future and checks that no forecast changes.</p></div>
-    <div><h3>What it can’t tell you</h3><p>The portfolios hold cash shares only. The share list is recent, so some failed companies may be missing and real losses could be worse. Prices are each day’s last trade, so moves can differ slightly from official closes. No test year has a crash as big as March 2020.</p></div>
+    <div><h3>The network</h3><p>Eight hidden units and 14 numbers about a market’s own past: how volatile it was over six horizons, how much of that came from falls, how heavy its tails are. It learns from all other markets at once, because one market has only two or three breaks a year.</p></div>
+    <div><h3>The bet</h3><p>Three tickets, all at the model’s own prices: the 99% limit breaks, the 97.5% limit breaks, and one that pays by how deep the loss goes. The inspector picks the split that would grow fastest if its belief were right.</p></div>
+    <div><h3>The safety net</h3><p>Half of the money follows the network. The other half follows the best published rule, which looks only at the past record. If the network is fooled, half of the published rule’s money is still there.</p></div>
+    <div><h3>What it can’t tell you</h3><p>₹20 proves that a model is wrong, not how much the error costs. And no proof does not mean the model is right. The true risk of a day is never observed, not even afterwards. That part stays unsolved.</p></div>
   </div>
   <p class="links">
-    <a href="https://github.com/Kaustubh3124/tail-risk-challenger/blob/main/docs/validation_report.pdf" target="_blank" rel="noopener">Read the 5-page validation report</a>
-    <a href="https://github.com/Kaustubh3124/tail-risk-challenger/blob/main/docs/protocol.md" target="_blank" rel="noopener">See the rules I fixed in advance</a>
+    <a href="https://github.com/Kaustubh3124/tail-risk-challenger/blob/main/docs/paper/paper.pdf" target="_blank" rel="noopener">Read the paper with the proofs</a>
+    <a href="https://github.com/Kaustubh3124/tail-risk-challenger/blob/main/docs/protocol_2.md" target="_blank" rel="noopener">See what I fixed in advance</a>
     <a href="https://github.com/Kaustubh3124/tail-risk-challenger" target="_blank" rel="noopener">Get the code and data</a>
+    <a href="https://kaustubh3124.github.io/tail-risk-challenger/docs/first/" target="_blank" rel="noopener">Play the first study: can you beat the risk model?</a>
   </p>
-  <p class="foot">Student project. Not investment advice. The limit is a one-day 99% Value at Risk. Points are the 99% quantile loss, the usual way to compare such limits.</p>
+  <p class="foot">Student project, not investment advice. The idea of testing forecasts by betting is not mine: it goes back to Ville, and Wang, Wang and Ziegel brought it to Expected Shortfall. The paper lists what is known and what I add.</p>
 </section>
 
 <script id="data" type="application/json">{{data}}</script>
 <script>
-{{score}}
+{{inspector}}
 {{page}}
 </script>
 </body>

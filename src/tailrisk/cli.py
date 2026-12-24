@@ -57,6 +57,7 @@ def lab():
     from . import inspector, lab as l, markets as m
     ret = m.returns("1990-01-01")
     runs = l.run(inspector.panel(ret, {k: m.eligible(r) for k, r in ret.items()}))
+    runs.to_parquet(RES / "second" / "lab_runs.parquet", index=False)
     l.table(runs).to_csv(RES / "second" / "lab.csv")
 
 
@@ -66,20 +67,22 @@ def load_results():
 
 
 def report():
-    from . import charts, validation, web
+    from . import charts, validation, web, web_first
     ev, rob, shap = load_results()
     charts.all_figures(ev, shap, pl.root() / "docs" / "img")
     ev["holdout"]["summary"].to_csv(RES / "holdout_summary.csv")
     ev["holdout"]["books"].to_csv(RES / "holdout_by_book.csv", index=False)
     ev["design"]["summary"].to_csv(RES / "design_summary.csv")
     (pl.root() / "docs" / "validation_report.html").write_text(validation.build(ev, rob, shap, pl.config()))
-    (pl.root() / "docs" / "index.html").write_text(web.build(ev, rob), encoding="utf-8")
+    (pl.root() / "docs" / "first").mkdir(exist_ok=True)
+    (pl.root() / "docs" / "first" / "index.html").write_text(web_first.build(ev, rob), encoding="utf-8")
+    (pl.root() / "docs" / "index.html").write_text(web.build(), encoding="utf-8")
     print(ev["holdout"]["summary"].round(4).to_string())
     print("\nApproval rule:", *[f"\n  {'pass' if v else 'FAIL'}  {k}" for k, v in ev["checks"].items()])
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="tailrisk", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser("tailrisk", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["forecast", "robustness", "report", "markets", "race", "lab"])
     globals()[ap.parse_args(argv).command]()
 
